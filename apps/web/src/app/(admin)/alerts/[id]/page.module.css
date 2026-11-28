@@ -14,8 +14,8 @@
   min-height: 420px;
 }
 /* Calling someone: the panel on top, their street on a small map underneath. */
-.calling { display: grid; grid-template-rows: minmax(0, auto) minmax(240px, 1fr); gap: var(--space-3); height: 100%; }
-.calling > aside { max-height: 66vh; }
+.calling { display: grid; grid-template-rows: minmax(0, auto) minmax(180px, 1fr); gap: var(--space-3); height: 100%; }
+.calling > aside { max-height: 72vh; }
 .miniMap { min-height: 0; }
 .printFoot { display: none; }
 @media (max-width: 1080px) {

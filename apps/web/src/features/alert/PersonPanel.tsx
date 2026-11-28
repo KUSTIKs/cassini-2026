@@ -18,14 +18,18 @@ type Props = {
 /** One person on the call queue: what to say, how it went, and what the response team is doing. */
 export const PersonPanel = ({ alertId, person, municipalityName, closeHref, nextHref, progress }: Props) => {
   const d = person.details;
-  const facts = [
-    DEVICE_LABEL[person.device],
-    `${hours(person.backupHours)} battery`,
-    person.livesAlone && "lives alone",
-    person.mobility !== "independent" && MOBILITY_LABEL[person.mobility].toLowerCase(),
-    person.floor === 0 ? "ground floor" : `floor ${person.floor}`,
-    person.homeInZone && "home in the flood zone",
-  ].filter(Boolean).join(" · ");
+  const urgency = urgencyOf(person.hoursLeft);
+  const facts: Array<[string, React.ReactNode]> = [
+    ["Device", DEVICE_LABEL[person.device]],
+    ["Battery", `${hours(person.backupHours)} backup`],
+    ["Living", person.livesAlone ? "Alone" : "With someone"],
+    ["Mobility", MOBILITY_LABEL[person.mobility]],
+    ["Floor", person.floor === 0 ? "Ground floor" : `Floor ${person.floor}`],
+    ["Home", person.homeInZone ? "Inside the flood zone" : "Outside the flood zone"],
+    ["Carer", d.carerName
+      ? <>{d.carerName}{d.carerPhone && <>, <a href={`tel:${d.carerPhone.replace(/\s/g, "")}`}>{d.carerPhone}</a></>}</>
+      : <span className={styles.muted}>None listed</span>],
+  ];
 
   return (
     <aside className={styles.panel} aria-labelledby="person-name">
@@ -33,16 +37,26 @@ export const PersonPanel = ({ alertId, person, municipalityName, closeHref, next
         <p className={styles.rank}>#{person.rank} · {progress}</p>
         <Link href={closeHref} scroll={false} className={styles.close} aria-label="Back to the list">✕</Link>
       </header>
-      <div className={styles.who}>
-        <h2 id="person-name" className={styles.name}>{d.fullName}</h2>
-        <span className={styles.left} data-urgency={urgencyOf(person.hoursLeft)} title="Time until the device stops">{person.hoursLeft > 0 ? `${hours(person.hoursLeft)} left` : "battery may be out"}</span>
+      <h2 id="person-name" className={styles.name}>{d.fullName}</h2>
+
+      {/* The one thing that decides the order of calls: how long until the device stops. */}
+      <div className={styles.timeLeft} data-urgency={urgency} role="status">
+        <span className={styles.timeValue}>{person.hoursLeft > 0 ? `${hours(person.hoursLeft)} left` : "Battery may be out now"}</span>
+        <span className={styles.timeHow}>
+          {person.hoursUntilOutage > 0
+            ? `Power expected to go in ${hours(person.hoursUntilOutage)}, then ${hours(person.backupHours)} of battery`
+            : `Power may already be out; the battery lasts ${hours(person.backupHours)} in total`}
+        </span>
       </div>
+
       <a className={styles.phone} href={`tel:${d.phone.replace(/\s/g, "")}`}>{d.phone}</a>
       <p className={styles.line}>{d.address}</p>
-      <p className={styles.line}>{facts}</p>
-      {d.carerName && (
-        <p className={styles.line}>Carer: {d.carerName}{d.carerPhone && <>, <a href={`tel:${d.carerPhone.replace(/\s/g, "")}`}>{d.carerPhone}</a></>}</p>
-      )}
+
+      <dl className={styles.facts}>
+        {facts.map(([label, value]) => (
+          <div key={label} className={styles.fact}><dt>{label}</dt><dd>{value}</dd></div>
+        ))}
+      </dl>
       <p className={styles.prompt}>
         &ldquo;{municipalityName} flood commission: {person.hoursUntilOutage > 0 ? `the power may go out in about ${hours(person.hoursUntilOutage)}` : "the power may go out at any moment, or is already out"}. Is your device charged, is someone with you, do you need anything?&rdquo;
       </p>

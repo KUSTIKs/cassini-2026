@@ -7,12 +7,23 @@
 .rank { font-size: var(--fs-sm); color: var(--text-muted); }
 .close { display: grid; place-items: center; width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius); color: var(--text-muted); }
 .close:hover { background: var(--surface-hover); color: var(--text); }
-.who { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 .name { font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.01em; }
-.left { padding: 1px 8px; border-radius: 999px; font-weight: var(--fw-semibold); font-size: var(--fs-sm); white-space: nowrap; }
-.left[data-urgency="critical"] { background: var(--danger-soft); color: var(--danger); }
-.left[data-urgency="soon"] { background: var(--warning-soft); color: var(--warning); }
-.left[data-urgency="later"] { background: var(--surface-sunken); color: var(--text-muted); }
+/* The only strong colour on the card: time left, by urgency. */
+.timeLeft { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius); border-left: 3px solid var(--border-strong); background: var(--surface-sunken); }
+.timeLeft[data-urgency="critical"] { border-left-color: var(--danger); background: var(--danger-soft); }
+.timeLeft[data-urgency="soon"] { border-left-color: var(--warning); background: var(--warning-soft); }
+.timeValue { font-size: var(--fs-lg); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.timeLeft[data-urgency="critical"] .timeValue { color: var(--danger); }
+.timeLeft[data-urgency="soon"] .timeValue { color: var(--warning); }
+.timeHow { font-size: var(--fs-sm); color: var(--text-muted); }
+/* Properties, one per row, like Linear's side panel. */
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--space-4); margin: 0; padding: var(--space-2) 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.fact { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--space-2); font-size: var(--fs-sm); line-height: 1.6; }
+/* Carer can be long (name + phone): give it the full width. */
+.fact:last-child { grid-column: 1 / -1; }
+.fact dt { color: var(--text-muted); }
+.fact dd { margin: 0; }
+.fact a { color: var(--accent); }
 .phone { font-size: 22px; font-weight: var(--fw-semibold); color: var(--accent); font-variant-numeric: tabular-nums; width: fit-content; letter-spacing: -0.01em; }
 .phone:hover { text-decoration: underline; }
 .line { color: var(--text-muted); font-size: var(--fs-sm); }
