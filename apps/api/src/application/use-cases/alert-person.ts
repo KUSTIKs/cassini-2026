@@ -12,8 +12,12 @@ import type { RegisterRepository } from "../ports/out/register-repository.js";
 import type { IdGenerator } from "../ports/out/runtime.js";
 import type { TaskRepository } from "../ports/out/task-repository.js";
 import { toPersonDetails } from "./get-alert.js";
+import type { DirectoryRepository } from "../ports/out/directory-repository.js";
+import { teamById } from "../../domain/response.js";
 
 type Deps = {
+  /** Team names in the timeline; optional so older tests can omit it. */
+  directory?: DirectoryRepository;
   alerts: AlertRepository;
   register: RegisterRepository;
   contacts: ContactRepository;
@@ -48,7 +52,17 @@ export class GetAlertPersonUseCase implements GetAlertPerson {
     await this.deps.audit.append({ id: this.deps.newId(), at: await this.deps.clock(), userId: actor.id, action: "view_person", alertId, personId });
 
     const history = contacts.filter((c) => c.personId === personId).sort((a, b) => b.at.getTime() - a.at.getTime());
-    return { ...entry, details: toPersonDetails(record), contact: summarizeContact(history), task, history };
+    const [dir, events] = await Promise.all([
+      this.deps.directory?.load() ?? Promise.resolve(null),
+      task ? this.deps.tasks.events({ taskId: task.id }) : Promise.resolve([]),
+    ]);
+    const teamName = (id: string | null) => (dir ? teamById(dir, id)?.name ?? null : null);
+    const timeline = events.map((e) => ({ ...e, teamName: teamName(e.teamId) }));
+    const lastEvent = [...events].reverse().find((e) => e.kind !== "position") ?? null;
+    return {
+      ...entry, details: toPersonDetails(record), contact: summarizeContact(history), history, timeline,
+      task: task && { ...task, teamName: teamName(task.teamId), lastEvent },
+    };
   }
 }
 
@@ -65,10 +79,17 @@ export class SetContactStatusUseCase implements SetContactStatus {
     await this.deps.contacts.append(decision.record);
     let task = await this.deps.tasks.findOpen(alert.id, input.personId);
     if (decision.task) {
+      const before = task;
       task = openOrUpdateTask(task, decision.task, {
         id: this.deps.newId(), alertId: alert.id, municipalityId: alert.municipalityId, personId: input.personId, now,
       });
-      await this.deps.tasks.save(task);
+      const created = !before || before.id !== task.id;
+      const needs = task.bring.join(", ").replace("door_check", "door check");
+      await this.deps.tasks.save(task, [{
+        id: this.deps.newId(), taskId: task.id, alertId: alert.id, at: now, actorId: actor.id, teamId: task.teamId,
+        kind: created ? "created" : "needs_updated", state: task.state, location: null,
+        text: created ? `Request from the municipality: ${needs}` : `Needs updated: ${needs}`,
+      }]);
     }
     await this.deps.audit.append({ id: this.deps.newId(), at: now, userId: actor.id, action: "status_change", alertId: alert.id, personId: input.personId });
     return { contact: summarizeContact([...history, decision.record]), task };

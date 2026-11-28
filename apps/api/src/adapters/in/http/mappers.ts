@@ -1,6 +1,6 @@
 import type { AlertDetail, AlertPersonDetail, AlertSummaryList, ContactSummary as ContactDto, ContactUpdateResult, TaskSummary, MunicipalitySetup, MunicipalitySummary, SignalRunReport, SignalSummary, UserSummary } from "@firstreach/contracts";
 import type { AlertPersonDetail as PersonDetailView, AlertPersonView, AlertView, ContactSummary, SignalRunReport as RunReport } from "../../../application/ports/in/alerts.js";
-import type { Task } from "../../../domain/task.js";
+import type { Task, TaskEvent } from "../../../domain/task.js";
 import type { Alert } from "../../../domain/alert.js";
 import type { HazardSignal } from "../../../domain/hazard-signal.js";
 import type { MunicipalityOverview, MunicipalitySetupView } from "../../../application/ports/in/municipality-setup.js";
@@ -43,11 +43,16 @@ export const toMunicipalitySetup = (v: MunicipalitySetupView): MunicipalitySetup
   permissions: v.permissions,
 });
 
-export const toUserSummary = (u: User): UserSummary => ({
+export const toUserSummary = (u: User, names: ReadonlyMap<string, string> = new Map()): UserSummary => ({
   id: u.id,
   name: u.name,
   organisation: u.organisation,
-  roles: u.grants.map((g) => ({ role: g.role, municipalityId: g.municipalityId })),
+  roles: u.grants.map((g) => {
+    const organisationId = g.role === "dispatcher" ? g.organisationId : null;
+    const teamId = g.role === "responder" ? g.teamId : null;
+    const scope = teamId ?? organisationId ?? g.municipalityId;
+    return { role: g.role, municipalityId: g.municipalityId, organisationId, teamId, scopeName: scope ? names.get(scope) ?? null : null };
+  }),
 });
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -67,8 +72,14 @@ export const toSignalSummary = (s: HazardSignal): SignalSummary => ({
 });
 
 const toContact = (c: ContactSummary): ContactDto => ({ state: c.state, at: iso(c.at), bring: [...c.bring], attempts: c.attempts });
-const toTask = (t: Task | null): TaskSummary | null =>
-  t && { id: t.id, reason: t.reason, bring: [...t.bring], state: t.state, createdAt: t.createdAt.toISOString(), completionNote: t.completionNote ?? null, completedAt: iso(t.completedAt ?? null) };
+export const toTaskSummary = (t: Task, extra: { teamName: string | null; lastEvent: TaskEvent | null }): TaskSummary => ({
+  id: t.id, reason: t.reason, bring: [...t.bring], state: t.state, teamId: t.teamId, teamName: extra.teamName,
+  escalation: t.escalation && { ...t.escalation, at: t.escalation.at.toISOString() },
+  lastEvent: extra.lastEvent && { kind: extra.lastEvent.kind, at: extra.lastEvent.at.toISOString(), text: extra.lastEvent.text },
+  createdAt: t.createdAt.toISOString(), completionNote: t.completionNote, completedAt: iso(t.completedAt),
+});
+const toTask = (t: (Task & { teamName?: string | null; lastEvent?: TaskEvent | null }) | null): TaskSummary | null =>
+  t && toTaskSummary(t, { teamName: t.teamName ?? null, lastEvent: t.lastEvent ?? null });
 
 const toAlertPerson = (p: AlertPersonView) => ({
   personId: p.personId, rank: p.rank, substationRef: p.substationRef, device: p.device, backupHours: p.backupHours,
@@ -95,6 +106,10 @@ export const toAlertPersonDetail = (v: PersonDetailView, viewerId: string): Aler
   ...toAlertPerson(v),
   details: v.details,
   history: v.history.map((r) => ({ state: r.state, bring: [...r.bring], note: r.note, at: r.at.toISOString(), byMe: r.by === viewerId })),
+  timeline: v.timeline.map((e) => ({
+    id: e.id, at: e.at.toISOString(), kind: e.kind, state: e.state, text: e.text, location: e.location,
+    actorName: null, teamName: e.teamName,
+  })),
 });
 
 export const toContactUpdate = (r: { contact: ContactSummary; task: Task | null }): ContactUpdateResult => ({

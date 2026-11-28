@@ -15,7 +15,8 @@
     "users:bootstrap": "tsx scripts/bootstrap-users.ts",
     "data:flood-zones": "tsx scripts/fetch-flood-zones.ts",
     "data:gfm": "tsx scripts/fetch-gfm-extent.ts",
-    "routes:record": "tsx scripts/record-routes.ts"
+    "routes:record": "tsx scripts/record-routes.ts",
+    "seed:response": "tsx scripts/seed-response.ts"
   },
   "dependencies": {
     "@firstreach/contracts": "workspace:*",

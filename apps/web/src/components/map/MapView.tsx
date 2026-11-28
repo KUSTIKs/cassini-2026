@@ -24,6 +24,8 @@ type MapViewProps = {
   /** Fits the camera when the bounds change (compared by value). */
   fitTo: MapBounds | null;
   label: string;
+  /** Called with the clicked point (e.g. to place a base). */
+  onMapClick?: (point: { lng: number; lat: number }) => void;
 };
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
@@ -36,7 +38,10 @@ const CZECHIA: LngLatLike = [15.47, 49.82];
  * - The map is created once per mount and removed on unmount (safe under StrictMode's double mount).
  * - Sources and layers are applied only after the style has loaded; until then, props simply wait.
  */
-export const MapView = ({ sources, layers, fitTo, label }: MapViewProps) => {
+export const MapView = ({ sources, layers, fitTo, label, onMapClick }: MapViewProps) => {
+  // Latest handler in a ref, so the map (created once) always calls the current one.
+  const clickRef = useRef(onMapClick);
+  useEffect(() => { clickRef.current = onMapClick; }, [onMapClick]);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -54,6 +59,7 @@ export const MapView = ({ sources, layers, fitTo, label }: MapViewProps) => {
     });
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     map.once("load", () => setLoaded(true));
+    map.on("click", (e) => clickRef.current?.({ lng: Number(e.lngLat.lng.toFixed(6)), lat: Number(e.lngLat.lat.toFixed(6)) }));
     mapRef.current = map;
     return () => {
       mapRef.current = null;

@@ -9,8 +9,9 @@ type RouteRow = typeof taskRoutes.$inferSelect;
 
 const toRoutingTask = (task: TaskRow, saved: RouteRow | null): Task => ({
   id: task.id, alertId: task.alertId, municipalityId: task.municipalityId, personId: task.personId,
-  crewId: null, bring: task.bring as Task["bring"],
-  state: task.state === "open" ? "assigned" : task.state,
+  crewId: task.teamId, bring: task.bring as Task["bring"],
+  // Routing only distinguishes "not yet moving" from "on the way" and "done".
+  state: task.state === "done" ? "done" : task.state === "en_route" || task.state === "on_scene" ? "en_route" : "assigned",
   route: saved ? { ...saved.route, computedAt: new Date(saved.route.computedAt) } : null,
 });
 
@@ -24,11 +25,10 @@ export class PostgresRoutingTaskRepository implements TaskRepository {
     return row ? toRoutingTask(row.task, row.saved) : null;
   }
   async findOpen(filter: { crewId?: string } = {}): Promise<Task[]> {
-    // These are unassigned jobs in a shared queue; assigning specific crews is a later flow.
-    if (filter.crewId) return [];
     const rows = await this.db.select({ task: tasks, saved: taskRoutes }).from(tasks)
       .innerJoin(alerts, and(eq(alerts.id, tasks.alertId), eq(alerts.status, "active")))
-      .leftJoin(taskRoutes, eq(taskRoutes.taskId, tasks.id)).where(ne(tasks.state, "done"));
+      .leftJoin(taskRoutes, eq(taskRoutes.taskId, tasks.id))
+      .where(filter.crewId ? and(ne(tasks.state, "done"), eq(tasks.teamId, filter.crewId)) : ne(tasks.state, "done"));
     return rows.map((row) => toRoutingTask(row.task, row.saved));
   }
   async save(task: Task) {

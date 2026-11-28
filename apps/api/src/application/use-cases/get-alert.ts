@@ -4,6 +4,9 @@ import { authorize } from "../authorize.js";
 import { NotFoundError } from "../errors.js";
 import type { AlertView, GetAlert, PersonDetails } from "../ports/in/alerts.js";
 import type { AlertRepository } from "../ports/out/alert-repository.js";
+import type { DirectoryRepository } from "../ports/out/directory-repository.js";
+import { teamById } from "../../domain/response.js";
+import type { TaskEvent } from "../../domain/task.js";
 import type { AuditRepository } from "../ports/out/audit-repository.js";
 import type { ContactRepository } from "../ports/out/contact-repository.js";
 import type { MunicipalityRepository } from "../ports/out/municipality-repository.js";
@@ -14,6 +17,8 @@ import type { SubstationRepository } from "../ports/out/substation-repository.js
 import type { TaskRepository } from "../ports/out/task-repository.js";
 
 type Deps = {
+  /** Team names on the rows; optional so older tests can omit it. */
+  directory?: DirectoryRepository;
   alerts: AlertRepository;
   signals: SignalRepository;
   municipalities: MunicipalityRepository;
@@ -55,11 +60,17 @@ export class GetAlertUseCase implements GetAlert {
     const details = new Map(records.map((r) => [r.id, toPersonDetails(r)]));
     const history = groupByPerson(contacts);
     const openTasks = currentTaskByPerson(tasks);
+    const [dir, events] = await Promise.all([
+      this.deps.directory?.load() ?? Promise.resolve(null),
+      tasks.length > 0 ? this.deps.tasks.events({ alertId: alert.id }) : Promise.resolve([]),
+    ]);
+    const lastEvent = new Map<string, TaskEvent>();
+    for (const e of events) if (e.kind !== "position") lastEvent.set(e.taskId, e);
     const people = alert.people.map((p) => ({
       ...p,
       details: details.get(p.personId) ?? null,
       contact: summarizeContact(history.get(p.personId) ?? []),
-      task: openTasks.get(p.personId) ?? null,
+      task: ((t) => t && { ...t, teamName: dir ? teamById(dir, t.teamId)?.name ?? null : null, lastEvent: lastEvent.get(t.id) ?? null })(openTasks.get(p.personId) ?? null),
     }));
 
     return {

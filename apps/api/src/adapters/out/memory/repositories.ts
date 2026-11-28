@@ -1,10 +1,12 @@
 import type { AlertRepository } from "../../../application/ports/out/alert-repository.js";
 import type { AuditRepository } from "../../../application/ports/out/audit-repository.js";
 import type { ContactRepository } from "../../../application/ports/out/contact-repository.js";
-import type { TaskTransition, TaskRepository } from "../../../application/ports/out/task-repository.js";
+import type { DirectoryRepository } from "../../../application/ports/out/directory-repository.js";
+import type { TaskRepository } from "../../../application/ports/out/task-repository.js";
 import type { AuditEntry } from "../../../domain/audit.js";
 import type { ContactRecord } from "../../../domain/contact.js";
-import type { Task } from "../../../domain/task.js";
+import type { Facility, Organisation, Team } from "../../../domain/response.js";
+import type { Task, TaskEvent } from "../../../domain/task.js";
 import type { SignalRepository } from "../../../application/ports/out/signal-repository.js";
 import type { UserRepository } from "../../../application/ports/out/user-repository.js";
 import type { Alert } from "../../../domain/alert.js";
@@ -126,20 +128,38 @@ export class InMemoryContactRepository implements ContactRepository {
 
 export class InMemoryTaskRepository implements TaskRepository {
   readonly items = new Map<string, Task>();
+  readonly eventLog: TaskEvent[] = [];
   async get(id: string) { return this.items.get(id) ?? null; }
-  async transition(expected: Task, change: TaskTransition) {
+  async replace(expected: Task, next: Task, events: readonly TaskEvent[]) {
     const current = this.items.get(expected.id);
-    if (!current || current.state !== expected.state) return null;
-    const updated: Task = { ...current, state: change.state, updatedAt: change.at,
-      ...(change.state === "done" ? { completionNote: change.note, completedAt: change.at, completedBy: change.by } : {}) };
-    this.items.set(current.id, updated);
-    return updated;
+    if (!current || current.updatedAt.getTime() !== expected.updatedAt.getTime()) return false;
+    this.items.set(next.id, next);
+    this.eventLog.push(...events);
+    return true;
   }
   async findOpen(alertId: string, personId: string) {
     return [...this.items.values()].find((t) => t.alertId === alertId && t.personId === personId && t.state !== "done") ?? null;
   }
   async listByAlert(alertId: string) { return [...this.items.values()].filter((t) => t.alertId === alertId); }
-  async save(task: Task) { this.items.set(task.id, task); }
+  /** In memory there's no alert table to join: every task that isn't done counts as active. */
+  async listActive() { return [...this.items.values()].filter((t) => t.state !== "done"); }
+  async save(task: Task, events: readonly TaskEvent[] = []) { this.items.set(task.id, task); this.eventLog.push(...events); }
+  async appendEvents(events: readonly TaskEvent[]) { this.eventLog.push(...events); }
+  async events(filter: { taskId?: string; alertId?: string }) {
+    return this.eventLog.filter((e) => (!filter.taskId || e.taskId === filter.taskId) && (!filter.alertId || e.alertId === filter.alertId));
+  }
+}
+
+export class InMemoryDirectoryRepository implements DirectoryRepository {
+  readonly organisations = new Map<string, Organisation>();
+  readonly facilities = new Map<string, Facility>();
+  readonly teams = new Map<string, Team>();
+  async load() {
+    return { organisations: [...this.organisations.values()], facilities: [...this.facilities.values()], teams: [...this.teams.values()] };
+  }
+  async saveOrganisation(o: Organisation) { this.organisations.set(o.id, o); }
+  async saveFacility(f: Facility) { this.facilities.set(f.id, f); }
+  async saveTeam(t: Team) { this.teams.set(t.id, t); }
 }
 
 export class InMemoryAuditRepository implements AuditRepository {

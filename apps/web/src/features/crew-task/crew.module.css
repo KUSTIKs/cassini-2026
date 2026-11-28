@@ -45,3 +45,30 @@
 .progress h3 { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .progress form, .progress label { display: grid; gap: 8px; font-size: var(--fs-sm); color: var(--text-muted); }
 .progress textarea { width: 100%; padding: 8px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); resize: vertical; }
+
+/* Response console (Flow 4): grouped queue, actions, timeline. */
+.queue { display: flex; flex-direction: column; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.groupTitle { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-muted); margin: 0 0 6px; }
+.groupWater { color: var(--water); }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.row { width: 100%; display: flex; flex-direction: column; gap: 2px; border: 1px solid transparent; border-radius: var(--radius); background: var(--surface); padding: 8px 10px; text-align: left; cursor: pointer; }
+.row:hover { background: var(--surface-hover); }
+.row:focus-visible { box-shadow: var(--focus-ring); }
+.rowActive, .rowActive:hover { background: var(--accent-soft); border-color: var(--accent); }
+.rowTitle { font-weight: var(--fw-medium); }
+.rowMeta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: var(--fs-xs); color: var(--text-muted); }
+.state { font-weight: var(--fw-medium); }
+.state[data-state="open"] { color: var(--warning); }
+.state[data-state="en_route"], .state[data-state="on_scene"] { color: var(--accent); }
+.state[data-state="done"] { color: var(--success); }
+.escalation { background: color-mix(in srgb, var(--water) 12%, transparent); color: var(--water); padding: 10px 12px; border-radius: var(--radius); font-size: var(--fs-sm); }
+.actions { display: grid; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
+.buttonRow { display: flex; flex-wrap: wrap; gap: 6px; }
+.assign { display: flex; gap: 6px; }
+.assign select { flex: 1; min-width: 0; height: var(--control); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); padding: 0 8px; }
+.inlineForm, .inlineForm label { display: grid; gap: 8px; font-size: var(--fs-sm); color: var(--text-muted); }
+.inlineForm textarea { width: 100%; padding: 8px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); resize: vertical; font: inherit; }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.timeline li { display: grid; gap: 1px; font-size: var(--fs-sm); padding-left: 10px; border-left: 2px solid var(--border); }
+.timeline li[data-kind="escalated"] { border-left-color: var(--water); }
+.timeline li[data-kind="assigned"] { border-left-color: var(--accent); }

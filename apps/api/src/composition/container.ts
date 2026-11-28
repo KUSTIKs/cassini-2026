@@ -38,7 +38,9 @@ import { ListMunicipalitiesUseCase } from "../application/use-cases/list-municip
 import { ListOpenTasksUseCase } from "../application/use-cases/list-open-tasks.js";
 import { ListUsersUseCase } from "../application/use-cases/list-users.js";
 import { PlanTaskRouteUseCase } from "../application/use-cases/plan-task-route.js";
-import { SetTaskProgressUseCase } from "../application/use-cases/set-task-progress.js";
+import { GetDirectoryUseCase, SaveFacilityUseCase } from "../application/use-cases/directory.js";
+import { GetTaskTimelineUseCase, RespondToTaskUseCase } from "../application/use-cases/respond-to-task.js";
+import { PostgresDirectoryRepository } from "../adapters/out/postgres/directory-repository.js";
 import { RerouteOpenTasksUseCase } from "../application/use-cases/reroute-open-tasks.js";
 import { SearchAreasUseCase } from "../application/use-cases/search-areas.js";
 import { RunSignalsUseCase } from "../application/use-cases/run-signals.js";
@@ -77,7 +79,17 @@ export const buildContainer = (config: Config) => {
   // Both views now use the same mayor-created tasks and registered locations.
   const crewTasks = new PostgresRoutingTaskRepository(db);
   const people = new PostgresPersonLocationRepository(db);
-  const planTaskRoute = new PlanTaskRouteUseCase(crewTasks, people, signals, createRoutingGateway(config.routing), config.crewStart);
+  const directory = new PostgresDirectoryRepository(db);
+  const planTaskRoute = new PlanTaskRouteUseCase(crewTasks, people, signals, createRoutingGateway(config.routing), config.crewStart, { tasks, directory, newId });
+  /** Readable names for role scopes, shown next to a user's roles. */
+  const scopeNames = async () => {
+    const [dir, all] = await Promise.all([directory.load(), municipalities.list()]);
+    return new Map<string, string>([
+      ...all.map((m) => [m.id, m.name] as const),
+      ...dir.organisations.map((o) => [o.id, o.name] as const),
+      ...dir.teams.map((t) => [t.id, t.name] as const),
+    ]);
+  };
 
   // use cases
   const repos = { municipalities, substations, register };
@@ -89,6 +101,7 @@ export const buildContainer = (config: Config) => {
     clock,
     sessions: createSessionCodec({ secret: config.sessionSecret, ttlHours: 12 }),
     demoSignIn: config.demoSignIn,
+    scopeNames,
     getCurrentUser: new GetCurrentUserUseCase({ users }),
     listUsers: new ListUsersUseCase({ users }),
     createMunicipality: new CreateMunicipalityUseCase({ municipalities, users, clock, newId }),
@@ -104,14 +117,17 @@ export const buildContainer = (config: Config) => {
     }),
     listAlerts: new ListAlertsUseCase({ alerts }),
     listIncidents: new ListIncidentsUseCase({ municipalities, alerts, contacts, tasks }),
-    getAlert: new GetAlertUseCase({ ...repos, alerts, signals, contacts, tasks, audit, clock: eventClock, newId }),
-    getAlertPerson: new GetAlertPersonUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
+    getAlert: new GetAlertUseCase({ ...repos, directory, alerts, signals, contacts, tasks, audit, clock: eventClock, newId }),
+    getAlertPerson: new GetAlertPersonUseCase({ ...repos, directory, alerts, contacts, tasks, audit, clock: eventClock, newId }),
     setContactStatus: new SetContactStatusUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
     crew: {
-      setTaskProgress: new SetTaskProgressUseCase({ tasks, alerts, clock: eventClock }),
+      respondToTask: new RespondToTaskUseCase({ tasks, directory, audit, users, clock: eventClock, newId }),
+      getTaskTimeline: new GetTaskTimelineUseCase({ tasks, directory, users }),
+      getDirectory: new GetDirectoryUseCase({ directory, users }),
+      saveFacility: new SaveFacilityUseCase({ directory, newId }),
       planTaskRoute,
       rerouteOpenTasks: new RerouteOpenTasksUseCase(crewTasks, signals, planTaskRoute),
-      listOpenTasks: new ListOpenTasksUseCase(crewTasks, people, { alerts, register, audit, clock: eventClock, newId }),
+      listOpenTasks: new ListOpenTasksUseCase({ routing: crewTasks, tasks, directory, people, register, audit, clock: eventClock, newId }),
       getRouteHazards: new GetRouteHazardsUseCase(signals),
       listCrewSubstations: new ListCrewSubstationsUseCase(substations, signals),
     },

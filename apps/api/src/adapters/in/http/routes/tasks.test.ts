@@ -1,5 +1,6 @@
 import { GetAlertPersonUseCase, SetContactStatusUseCase } from "../../../../application/use-cases/alert-person.js";
 import {
+  TaskActionResponse, TaskTimelineResponse,
   ApiError,
   CrewSubstationsResponse,
   OpenTasksResponse,
@@ -22,7 +23,8 @@ import { ListAlertsUseCase } from "../../../../application/use-cases/list-alerts
 import { ListMunicipalitiesUseCase } from "../../../../application/use-cases/list-municipalities.js";
 import { ListOpenTasksUseCase } from "../../../../application/use-cases/list-open-tasks.js";
 import { ListUsersUseCase } from "../../../../application/use-cases/list-users.js";
-import { SetTaskProgressUseCase } from "../../../../application/use-cases/set-task-progress.js";
+import { GetTaskTimelineUseCase, RespondToTaskUseCase } from "../../../../application/use-cases/respond-to-task.js";
+import { openOrUpdateTask, type Task as ResponseTask } from "../../../../domain/task.js";
 import { PlanTaskRouteUseCase } from "../../../../application/use-cases/plan-task-route.js";
 import { RerouteOpenTasksUseCase } from "../../../../application/use-cases/reroute-open-tasks.js";
 import { RunSignalsUseCase } from "../../../../application/use-cases/run-signals.js";
@@ -32,7 +34,7 @@ import { createMunicipality } from "../../../../domain/municipality.js";
 import { InMemoryPersonLocationRepository } from "../../../out/memory/in-memory-routing-repositories.js";
 import { KRNOV_CREW_START, krnovPersonLocations, krnovTasks, REPLAY } from "../../../out/memory/krnov-replay.js";
 import {
-  InMemoryAuditRepository, InMemoryContactRepository, InMemoryTaskRepository,
+  InMemoryAuditRepository, InMemoryContactRepository, InMemoryDirectoryRepository, InMemoryTaskRepository,
   InMemoryAlertRepository, InMemoryMunicipalityRepository, InMemoryRegisterRepository, InMemorySignalRepository,
   InMemorySubstationRepository, InMemoryUserRepository,
 } from "../../../out/memory/repositories.js";
@@ -45,6 +47,8 @@ import { createSessionCodec } from "../session.js";
 const OFFICER_ID = "00000000-0000-4000-8000-000000000003";
 const OTHER_OFFICER_ID = "00000000-0000-4000-8000-000000000004";
 const KRNOV_ID = "00000000-0000-4000-8000-0000000000aa";
+const RESPONDER_ID = "00000000-0000-4000-8000-000000000005";
+const OPEN_TASK_ID = "00000000-0000-4000-8000-000000000099";
 const replaySignals = await krnovReplaySignals();
 
 /**
@@ -86,6 +90,28 @@ const build = () => {
   const alerts = new InMemoryAlertRepository();
   const flow3 = { tasks: new InMemoryTaskRepository(), contacts: new InMemoryContactRepository(), audit: new InMemoryAuditRepository() };
   for (const s of replaySignals) signals.items.set(s.id, s);
+
+  // The response side: one fire service covering the region, its Krnov crew, and a member of that crew.
+  const directory = new InMemoryDirectoryRepository();
+  directory.organisations.set("org-hzs", { id: "org-hzs", name: "Fire service", kind: "fire_rescue", coverage: "region" });
+  directory.teams.set("crew-krnov-1", { id: "crew-krnov-1", organisationId: "org-hzs", name: "Krnov crew 1", baseFacilityId: null, capabilities: ["generator", "transport"] });
+  repos.users.items.set(RESPONDER_ID, {
+    id: RESPONDER_ID, name: "Responder", email: null, organisation: "Fire service",
+    grants: [{ role: "responder", municipalityId: null, teamId: "crew-krnov-1" }],
+  });
+  // The routing fixture's tasks, mirrored as the tasks the mayor's list created (the queue reads these).
+  const created = new Date("2024-09-12T12:00:00Z");
+  for (const t of krnovTasks(KRNOV_ID)) {
+    const task: ResponseTask = {
+      ...openOrUpdateTask(null, { reason: "needs_help", bring: t.bring }, { id: t.id, alertId: t.alertId, municipalityId: KRNOV_ID, personId: t.personId, now: created }),
+      teamId: t.crewId, state: t.state === "assigned" ? "assigned" : t.state,
+    };
+    flow3.tasks.items.set(task.id, task);
+  }
+  flow3.tasks.items.set(OPEN_TASK_ID, {
+    ...openOrUpdateTask(null, { reason: "needs_help", bring: ["generator"] }, { id: OPEN_TASK_ID, alertId: "alert-krnov-2024-09", municipalityId: KRNOV_ID, personId: "P-101", now: created }),
+    teamId: "crew-krnov-1", state: "assigned",
+  });
   const planTaskRoute = new PlanTaskRouteUseCase(tasks, people, signals, new FixtureRoutingGateway(), KRNOV_CREW_START);
   return createHttpApp({
     webOrigin: "http://localhost:3000",
@@ -108,10 +134,11 @@ const build = () => {
     getAlertPerson: new GetAlertPersonUseCase({ ...repos, ...flow3, alerts, clock, newId }),
     setContactStatus: new SetContactStatusUseCase({ ...repos, ...flow3, alerts, clock, newId }),
     crew: {
-      setTaskProgress: new SetTaskProgressUseCase({ ...flow3, alerts, clock }),
+      respondToTask: new RespondToTaskUseCase({ ...flow3, directory, users: repos.users, clock, newId }),
+      getTaskTimeline: new GetTaskTimelineUseCase({ ...flow3, directory, users: repos.users }),
       planTaskRoute,
       rerouteOpenTasks: new RerouteOpenTasksUseCase(tasks, signals, planTaskRoute),
-      listOpenTasks: new ListOpenTasksUseCase(tasks, people),
+      listOpenTasks: new ListOpenTasksUseCase({ routing: tasks, tasks: flow3.tasks, directory, people, register: repos.register, audit: flow3.audit, clock, newId }),
       getRouteHazards: new GetRouteHazardsUseCase(signals),
       listCrewSubstations: new ListCrewSubstationsUseCase(repos.substations, signals),
     },
@@ -210,13 +237,22 @@ describe("crew routing HTTP adapter", { timeout: 30_000 }, () => {
     const subs = await call(`/crew/substations?${new URLSearchParams({ now: REPLAY.crewsDispatched.toISOString(), municipalityId: KRNOV_ID })}`);
     expect(subs.status).toBe(403);
   });
-  it("validates task progress requests and requires a session", async () => {
-    const { app, call } = await signedInApp();
-    const id = "00000000-0000-4000-8000-000000000099";
-    expect((await app.request(`/tasks/${id}/progress`, post({ state: "en_route" }))).status).toBe(401);
-    expect((await call("/tasks/not-a-uuid/progress", post({ state: "en_route" }))).status).toBe(400);
-    expect((await call(`/tasks/${id}/progress`, post({ state: "reopen" }))).status).toBe(400);
-    expect((await call(`/tasks/${id}/progress`, post({ state: "en_route" }))).status).toBe(404);
+  it("lets the team on a task move it forward and keeps the timeline; others are refused", async () => {
+    const { app, call } = await signedInApp(RESPONDER_ID);
+    expect((await app.request(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "start" }))).status).toBe(401);
+    expect((await call("/tasks/not-a-uuid/actions", post({ action: "start" }))).status).toBe(400);
+    expect((await call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "reopen" }))).status).toBe(400);
+    expect((await call("/tasks/00000000-0000-4000-8000-000000000098/actions", post({ action: "start" }))).status).toBe(404);
+
+    const started = TaskActionResponse.parse(await (await call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "start" }))).json());
+    expect(started.task.state).toBe("en_route");
+    const finished = await call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "finish", note: "Generator delivered" }));
+    expect(TaskActionResponse.parse(await finished.json()).task.state).toBe("done");
+    const timeline = TaskTimelineResponse.parse(await (await call(`/tasks/${OPEN_TASK_ID}/timeline`)).json());
+    expect(timeline.events.map((e) => e.text)).toEqual(["On the way", "Done: Generator delivered"]);
+
+    const officer = await signedInApp();
+    expect((await officer.call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "note", note: "hi" }))).status).toBe(403);
   });
 
 });

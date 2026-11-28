@@ -64,7 +64,8 @@ describe("incidents overview", () => {
     await deps.contacts.append({ alertId: alert.id, personId: "help", state: "needs_help", at: new Date(at.getTime() + 1000), by: "u", bring: ["oxygen"], note: null });
     await deps.contacts.append({ alertId: alert.id, personId: "retry", state: "not_reached", at, by: "u", bring: [], note: null });
     for (const state of ["open", "done"] as const)
-      await deps.tasks.save({ id: state, alertId: alert.id, municipalityId: "a", personId: "help", reason: "needs_help", bring: ["oxygen"], state, createdAt: at, updatedAt: at });
+      await deps.tasks.save({ id: state, alertId: alert.id, municipalityId: "a", personId: "help", reason: "needs_help", bring: ["oxygen"], state,
+        teamId: null, assignedAt: null, escalation: null, createdAt: at, updatedAt: at, completionNote: null, completedAt: null, completedBy: null });
     expect((await deps.list.execute(user(officerGrant("a"))))[0]).toMatchObject({
       people: 3, shortestHoursLeft: 10, needsHelp: 1, notReached: 1, notContacted: 0, openTasks: 1,
     });

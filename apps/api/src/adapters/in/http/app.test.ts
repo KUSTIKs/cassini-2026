@@ -136,7 +136,7 @@ describe("HTTP: access", () => {
     expect(officer).toMatchObject({ name: "Mayor", organisation: "Municipality of Krnov" });
 
     const me = Me.parse(await (await app.request("/me", auth(await signIn(app, officer!.id)))).json());
-    expect(me.user.roles).toEqual([{ role: "municipality_officer", municipalityId: expect.any(String) }]);
+    expect(me.user.roles).toEqual([{ role: "municipality_officer", municipalityId: expect.any(String), organisationId: null, teamId: null, scopeName: null }]);
     expect(me.permissions.createMunicipality).toBe(false);
   });
 
