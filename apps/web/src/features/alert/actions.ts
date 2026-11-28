@@ -24,5 +24,7 @@ export const setContactStatusAction = async (
   const result = await api.setContactStatus(alertId, personId, { state, ...(state === "needs_help" ? { bring } : {}), note });
   if (!result.ok) return { error: result.error.message, fields: result.error.fields ?? {}, savedAt: null };
   revalidatePath(`/alerts/${alertId}`);
+  revalidatePath("/incidents");
+  revalidatePath("/crew");
   return { error: null, fields: {}, savedAt: new Date().toISOString() };
 };

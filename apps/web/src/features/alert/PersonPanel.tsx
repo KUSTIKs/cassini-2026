@@ -45,7 +45,7 @@ export const PersonPanel = ({ alertId, person, municipalityName, closeHref }: Pr
 
       {person.task && (
         <p className={styles.task}>
-          Fire service task {person.task.state === "open" ? "open" : person.task.state === "en_route" ? "en route" : "done"}:{" "}
+          <Link href={`/crew?task=${person.task.id}`}>Open crew task</Link> · Fire service task {person.task.state === "open" ? "open" : person.task.state === "en_route" ? "en route" : "done"}:{" "}
           {person.task.bring.map((b) => BRING_LABEL[b]).join(", ")}
         </p>
       )}

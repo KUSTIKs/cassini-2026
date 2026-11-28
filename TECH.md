@@ -257,7 +257,14 @@ The demo is **2–3 minutes**: slide → alert → click 2 people → one task w
 
 ### Crew routing integration status
 
-The pulled crew-routing view at `/crew` currently uses recorded demo tasks in memory and its own date selector.
-The mayor screen creates persistent tasks from call outcomes. These are separate stores; connecting them and
-using the shared replay clock in the crew view remains follow-up work. Routing types/ports live in
-`domain/routing-task.ts` and `ports/out/routing-task-repository.ts`; mayor tasks retain their existing model.
+The crew view at `/crew` reads the same Postgres tasks created by mayor call outcomes and locations from the
+fictional register. Routes are persisted in `task_routes`, keyed to the task, and cascade on replay reset.
+Routing writes only the route so a stale routing request cannot overwrite newly requested supplies.
+The shared queue contains unassigned jobs; specific crew assignment is not implemented.
+Names, address and phone are returned only for authorized municipality officers on active alerts and access is logged.
+Closed alerts and completed tasks disappear from the queue. The person panel links directly to its crew task.
+
+The crew view still has its own date selector; connecting it to the shared replay clock is the next step.
+The offline router falls back to a labeled schematic route for unrecorded destinations; live road routing needs ORS.
+Routing types/ports live in `domain/routing-task.ts` and `ports/out/routing-task-repository.ts`; the Postgres
+adapter maps mayor `open` tasks to the routing model and keeps the original task status and supplies intact.

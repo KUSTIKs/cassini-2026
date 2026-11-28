@@ -38,3 +38,15 @@ the demo time. **15 Sep · Satellite map** adds the observed flood extent alongs
 Rewinding requires confirmation and clears demo events for everyone; setup and the fictional register remain.
 The clock persists across API restarts. Other open tabs need refreshing. Disable replay for real data.
 Crew routing and the grid view are still separate work.
+
+## Mayor tasks and crew routing
+
+On an active alert, **Needs help** (choose supplies) or three **Not reached** calls create a task in the shared
+**Crew tasks** queue. The person panel's **Open crew task** link selects that task directly. Crews use the
+registered location, and an authorized officer also sees the address and phone. Routes persist across refreshes.
+The crew view's date selector is still separate from the app-wide replay slider.
+
+After pulling, run `pnpm db:migrate` for the route storage table. To run the database integration regression,
+set `TEST_DATABASE_URL` to a migrated test database and run
+`pnpm --filter @firstreach/api exec vitest run src/adapters/out/postgres/crew-tasks.integration.test.ts`.
+Its writes run in a transaction and roll back.

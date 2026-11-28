@@ -1,3 +1,4 @@
+import type { TaskRoute } from "../../../domain/routing-task.js";
 import { boolean, index, integer, jsonb, pgTable, real, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { ExposedPerson, ExposedSubstation } from "../../../domain/exposure.js";
 import type { Area } from "../../../domain/geo.js";
@@ -161,4 +162,10 @@ export const auditLog = pgTable(
 export const replayState = pgTable("replay_state", {
   id: text("id").primaryKey(),
   at: timestamp("at", { withTimezone: true }).notNull(),
+});
+
+/** A route belongs to the mayor-created task and disappears with it on demo reset. */
+export const taskRoutes = pgTable("task_routes", {
+  taskId: uuid("task_id").primaryKey().references(() => tasks.id, { onDelete: "cascade" }),
+  route: jsonb("route").$type<Omit<TaskRoute, "computedAt"> & { computedAt: string }>().notNull(),
 });

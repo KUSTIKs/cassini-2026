@@ -1,6 +1,7 @@
 "use client";
 
 import type { CrewSubstationsResponse, OpenTasksResponse, RouteHazardsResponse, TaskResponse } from "@firstreach/contracts";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { routeTaskAction, satelliteUpdateAction } from "@/app/crew/actions";
@@ -10,14 +11,16 @@ import { CREW_REPLAY_STOPS } from "./replay";
 
 type Props = {
   now: string;
+  selectedTaskId: string | undefined;
   crewId: string;
   municipalityId: string;
   initialTasks: OpenTasksResponse["tasks"];
   hazards: RouteHazardsResponse;
   substations: CrewSubstationsResponse["substations"];
+  municipalities: Array<{ id: string; name: string }>;
 };
 
-const BRING_LABEL: Record<string, string> = { generator: "Generator", oxygen: "Spare oxygen", transport: "Transport" };
+const BRING_LABEL: Record<string, string> = { generator: "Generator", oxygen: "Spare oxygen", transport: "Transport", door_check: "Door check" };
 const BASIS_LABEL: Record<NonNullable<TaskResponse["route"]>["basis"], string> = {
   observed: "Avoids satellite-observed water and the forecast zone (the satellite can't see everywhere)",
   forecast: "Avoids the forecast flood zone",
@@ -25,15 +28,18 @@ const BASIS_LABEL: Record<NonNullable<TaskResponse["route"]>["basis"], string> =
 };
 
 /** Flow 4 crew screen (mobile first): task card, Route button, map; Flow 5 reroute banner. */
-export function CrewView({ now, crewId, municipalityId, initialTasks, hazards, substations }: Props) {
+export function CrewView({ now, crewId, municipalityId, initialTasks, hazards, substations, municipalities, selectedTaskId }: Props) {
   const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
-  const [selectedId, setSelectedId] = useState<string | null>(initialTasks[0]?.task.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialTasks.find((t) => t.task.id === selectedTaskId)?.task.id ?? initialTasks[0]?.task.id ?? null);
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  useEffect(() => setTasks(initialTasks), [initialTasks]);
+  useEffect(() => {
+    setTasks(initialTasks);
+    setSelectedId((id) => initialTasks.some((t) => t.task.id === id) ? id : initialTasks[0]?.task.id ?? null);
+  }, [initialTasks]);
 
   const selected = tasks.find((t) => t.task.id === selectedId) ?? null;
   const route = selected?.task.route ?? null;
@@ -63,14 +69,19 @@ export function CrewView({ now, crewId, municipalityId, initialTasks, hazards, s
       } else {
         setBanner(null);
       }
-      router.push(`/crew?now=${encodeURIComponent(stopNow)}&crew=${encodeURIComponent(crewId)}`);
+      router.push(`/crew?now=${encodeURIComponent(stopNow)}&crew=${encodeURIComponent(crewId)}&municipality=${encodeURIComponent(municipalityId)}`);
     });
   };
 
   return (
     <div className={styles.screen}>
       <header className={styles.top}>
-        <span className={styles.brand}>Lifeline · Crew</span>
+        <Link href="/incidents">← Incidents</Link>
+        <span className={styles.brand}>FirstReach · Crew</span>
+        {municipalities.length > 1 && <select aria-label="Task municipality" value={municipalityId}
+          onChange={(e) => router.push(`/crew?municipality=${encodeURIComponent(e.target.value)}&now=${encodeURIComponent(now)}`)}>
+          {municipalities.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>}
         <nav className={styles.stops} aria-label="Replay time">
           {CREW_REPLAY_STOPS.map((s) => (
             <button
@@ -116,7 +127,7 @@ export function CrewView({ now, crewId, municipalityId, initialTasks, hazards, s
 
       <section className={styles.sheet} aria-label="Task">
         <div className={styles.tabs} role="tablist">
-          {tasks.map(({ task }) => (
+          {tasks.map(({ task, person }, index) => (
             <button
               key={task.id}
               type="button"
@@ -125,7 +136,7 @@ export function CrewView({ now, crewId, municipalityId, initialTasks, hazards, s
               className={`${styles.tab} ${task.id === selectedId ? styles.tabActive : ""}`}
               onClick={() => setSelectedId(task.id)}
             >
-              {task.id}
+              {person?.fullName ?? `Task ${index + 1}`}
               {task.route?.rerouteReason && <span className={styles.dot} aria-label="route changed" />}
             </button>
           ))}
@@ -135,9 +146,13 @@ export function CrewView({ now, crewId, municipalityId, initialTasks, hazards, s
         {selected && (
           <>
             <div className={styles.cardHead}>
-              <h2>Person {selected.task.personId}</h2>
-              <span className={styles.state}>{selected.task.state.replace("_", " ")}</span>
+              <h2>{selected.person?.fullName ?? "Crew task"}</h2>
+              <span className={styles.state}>{selected.task.state === "assigned" ? "Open" : selected.task.state.replace("_", " ")}</span>
             </div>
+            {selected.person && <p className={styles.note}>
+              {selected.person.address} · <a href={`tel:${selected.person.phone.replace(/\s/g, "")}`}>{selected.person.phone}</a>
+            </p>}
+            {selected.person && <p className={styles.note}><Link href={`/alerts/${selected.task.alertId}?person=${selected.task.personId}`}>Open call details</Link></p>}
             <div className={styles.chips}>
               {selected.task.bring.map((b) => (
                 <span key={b} className={styles.chip}>

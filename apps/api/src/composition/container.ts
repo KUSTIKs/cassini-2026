@@ -4,9 +4,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createHttpApp } from "../adapters/in/http/app.js";
 import { createSessionCodec } from "../adapters/in/http/session.js";
-import { InMemoryPersonLocationRepository } from "../adapters/out/memory/in-memory-routing-repositories.js";
-import { krnovPersonLocations, krnovTasks } from "../adapters/out/memory/krnov-replay.js";
-import { ReplayTaskRepository } from "../adapters/out/memory/replay-task-repository.js";
+import { PostgresPersonLocationRepository } from "../adapters/out/postgres/person-location-repository.js";
+import { PostgresRoutingTaskRepository } from "../adapters/out/postgres/routing-task-repository.js";
+
 import { FallbackSubstationGateway } from "../adapters/out/osm/fallback-substation-gateway.js";
 import { NominatimAreaGateway } from "../adapters/out/osm/nominatim-area-gateway.js";
 import { OverpassSubstationGateway } from "../adapters/out/osm/overpass-substation-gateway.js";
@@ -73,10 +73,9 @@ export const buildContainer = (config: Config) => {
   const newId = () => randomUUID();
 
   // Crew routing (Flow 4/5): routes avoid the stored hazard signals (filled by POST /signals/run, Flow 2/5).
-  // Crew routing still uses its recorded demo tasks and locations. Mayor call outcomes use Postgres tasks.
-  // Connecting these stores is separate work; keep both flows functional during this merge.
-  const crewTasks = new ReplayTaskRepository(municipalities, krnovTasks);
-  const people = new InMemoryPersonLocationRepository(krnovPersonLocations());
+  // Both views now use the same mayor-created tasks and registered locations.
+  const crewTasks = new PostgresRoutingTaskRepository(db);
+  const people = new PostgresPersonLocationRepository(db);
   const planTaskRoute = new PlanTaskRouteUseCase(crewTasks, people, signals, createRoutingGateway(config.routing), config.crewStart);
 
   // use cases
@@ -110,7 +109,7 @@ export const buildContainer = (config: Config) => {
     crew: {
       planTaskRoute,
       rerouteOpenTasks: new RerouteOpenTasksUseCase(crewTasks, signals, planTaskRoute),
-      listOpenTasks: new ListOpenTasksUseCase(crewTasks, people),
+      listOpenTasks: new ListOpenTasksUseCase(crewTasks, people, { alerts, register, audit, clock: eventClock, newId }),
       getRouteHazards: new GetRouteHazardsUseCase(signals),
       listCrewSubstations: new ListCrewSubstationsUseCase(substations, signals),
     },

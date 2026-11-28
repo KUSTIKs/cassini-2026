@@ -442,7 +442,7 @@ export type RerouteOpenTasksResponse = z.infer<typeof RerouteOpenTasksResponse>;
 
 /** GET /tasks/open?crewId= */
 export const OpenTasksResponse = z.object({
-  tasks: z.array(z.object({ task: Task, destination: LonLat.nullable() })),
+  tasks: z.array(z.object({ task: Task, destination: LonLat.nullable(), person: z.object({ fullName: z.string(), address: z.string(), phone: z.string() }).nullable() })),
 });
 export type OpenTasksResponse = z.infer<typeof OpenTasksResponse>;
 

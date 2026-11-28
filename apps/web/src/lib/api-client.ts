@@ -73,7 +73,7 @@ export const api = {
   setContactStatus: (alertId: string, personId: string, body: SetContactStatusRequest) =>
     request(`/alerts/${encodeURIComponent(alertId)}/people/${encodeURIComponent(personId)}/status`, json("POST", body), ContactUpdateResult),
   // crew routing (Flow 4, reroute in Flow 5)
-  openTasks: (crewId: string) => request(`/tasks/open?${new URLSearchParams({ crewId })}`, {}, OpenTasksResponse),
+  openTasks: (crewId?: string) => request(crewId ? `/tasks/open?${new URLSearchParams({ crewId })}` : "/tasks/open", {}, OpenTasksResponse),
   routeHazards: (now: string, municipalityId: string) =>
     request(`/route-hazards?${new URLSearchParams({ now, municipalityId })}`, {}, RouteHazardsResponse),
   crewSubstations: (now: string, municipalityId: string) =>

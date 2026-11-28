@@ -42,7 +42,7 @@ export const taskRoutes = (deps: CrewRoutingDeps) =>
     .get("/tasks/open", async (c) => {
       const crewId = c.req.query("crewId");
       const views = await deps.listOpenTasks.execute(c.get("actor"), crewId ? { crewId } : {});
-      return c.json(OpenTasksResponse.parse({ tasks: views.map((v) => ({ task: toTaskDto(v.task), destination: v.destination })) }));
+      return c.json(OpenTasksResponse.parse({ tasks: views.map((v) => ({ task: toTaskDto(v.task), destination: v.destination, person: v.person })) }));
     })
     .post("/tasks/reroute", async (c) => {
       const { now, municipalityId } = parseWith(RerouteOpenTasksRequest, await readJson(c));

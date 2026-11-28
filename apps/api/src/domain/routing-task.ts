@@ -5,7 +5,8 @@ import type { LineString, LonLat } from "./geo.js";
  * The route lives on the task; a reroute (Flow 5) replaces it and bumps `version`.
  */
 export type TaskState = "assigned" | "en_route" | "done";
-export type Bring = "generator" | "oxygen" | "transport";
+export type { Bring } from "./contact.js";
+import type { Bring } from "./contact.js";
 
 /** Which hazard information the route avoided. `observed` always wins over `forecast`. */
 export type RouteBasis = "observed" | "forecast" | "none";

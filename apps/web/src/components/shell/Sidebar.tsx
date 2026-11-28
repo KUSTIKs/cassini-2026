@@ -1,5 +1,5 @@
 import type { UserSummary } from "@firstreach/contracts";
-import { AlertIcon, TownIcon } from "@/components/ui/icons";
+import { AlertIcon, MapIcon, TownIcon } from "@/components/ui/icons";
 import { isOfficerOnly, officerMunicipalities } from "@/lib/roles";
 import { NavLink } from "./NavLink";
 import styles from "./Sidebar.module.css";
@@ -21,6 +21,7 @@ export const Sidebar = ({ user }: { user: UserSummary | null }) => (
       <NavLink href="/municipalities" icon={<TownIcon />}>
         {navLabel(user)}
       </NavLink>
+      <NavLink href="/crew" icon={<MapIcon />}>Crew tasks</NavLink>
     </nav>
     <div className={styles.bottom}>
       {user && <UserMenu user={user} />}
