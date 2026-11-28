@@ -148,6 +148,9 @@ export const tasks = pgTable(
     completionNote: text("completion_note"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     completedBy: uuid("completed_by"),
+    revision: integer("revision").notNull().default(0),
+    acknowledgement: jsonb("acknowledgement").$type<{ organisationId: string; actorId: string; at: string }>(),
+    acceptance: jsonb("acceptance").$type<{ actorId: string; at: string; expectedArrivalAt: string | null }>(),
   },
   (t) => [index("tasks_alert").on(t.alertId)],
 );
@@ -170,6 +173,14 @@ export const auditLog = pgTable(
 export const replayState = pgTable("replay_state", {
   id: text("id").primaryKey(),
   at: timestamp("at", { withTimezone: true }).notNull(),
+});
+
+export const incidentCoordination = pgTable("incident_coordination", {
+  alertId: uuid("alert_id").primaryKey().references(() => alerts.id, { onDelete: "cascade" }),
+  coordinatorId: uuid("coordinator_id"),
+  summary: text("summary").notNull(),
+  version: integer("version").notNull(),
+  events: jsonb("events").$type<Array<{ id: string; actorId: string; at: string; text: string }>>().notNull(),
 });
 
 /** A route belongs to the mayor-created task and disappears with it on demo reset. */
@@ -216,7 +227,7 @@ export const taskEvents = pgTable(
     at: timestamp("at", { withTimezone: true }).notNull(),
     actorId: uuid("actor_id"),
     teamId: uuid("team_id"),
-    kind: text("kind", { enum: ["created", "needs_updated", "assigned", "status", "escalated", "position", "note"] }).notNull(),
+    kind: text("kind", { enum: ["created", "needs_updated", "acknowledged", "accepted", "assigned", "status", "escalated", "position", "note"] }).notNull(),
     state: text("state", { enum: ["open", "assigned", "en_route", "on_scene", "done"] }),
     text: text("text"),
     lng: real("lng"),

@@ -15,7 +15,7 @@ export const IncidentList = ({ items }: { items: IncidentSummary[] }) => (
     <ul className={styles.list} aria-label="Active flood incidents">
       {items.map((i) => (
         <li key={i.id}>
-          <Link href={`/alerts/${i.id}`} className={styles.row}>
+          <Link href={`/incidents/${i.id}`} className={styles.row}>
             <div className={styles.title}>
               <AlertIcon /><h2>{i.municipalityName}</h2><span className={styles.active}>Active flood warning</span>
             </div>
@@ -33,7 +33,7 @@ export const IncidentList = ({ items }: { items: IncidentSummary[] }) => (
               <span>{i.notReached} not reached</span>
               <span>{i.openTasks} open tasks</span>
             </div>
-            <div className={styles.footer}><span>Updated {when(i.updatedAt)}</span><span className={styles.open}>Open ranked list <ChevronRightIcon /></span></div>
+            <div className={styles.footer}><span>Updated {when(i.updatedAt)}</span><span className={styles.open}>Open incident <ChevronRightIcon /></span></div>
           </Link>
         </li>
       ))}

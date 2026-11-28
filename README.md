@@ -79,5 +79,26 @@ Use **Mark en route** when a crew starts, then enter a completion note and choos
 The result records who completed it and the shared demo time. Completed jobs leave the crew queue and
 the incident's open-task count decreases. The mayor's list and person panel retain the completed result.
 Call outcomes remain their own history; completing a delivery does not rewrite what was said on the call.
+
+## Incident coordination and acknowledgement
+
+**Incidents → Open incident** opens the operational workspace. It shows the coordinator, a shared summary,
+participating organisations and requests waiting for dispatch acknowledgement, assignment or team acceptance.
+Municipality officers use **Work the call list** to return to the named-person workflow. Response members see
+incidents in their organisation's coverage area. The grid role gets aggregate information without individual requests.
+
+An officer or regional admin can **Start coordinating**, save a summary and explicitly take over from another
+coordinator. These actions are recorded in the coordination timeline. Stale edits and competing handovers are refused.
+Avoid personal details in the operational summary; use the restricted person cards for them.
+
+In **Response tasks**, dispatch first chooses **Acknowledge request** for its organisation, then assigns one of
+that organisation's teams. Assignment alone does not mean acceptance: the responder must **Accept assignment**,
+optionally entering an ETA, before reporting progress. **Take and accept task** lets a responder explicitly accept
+an unassigned job in one action. Reassignment clears team acceptance; water-rescue escalation clears responsibility
+so the receiving organisation/team must acknowledge and accept again. Every step is retained on the task timeline.
+
+Run `pnpm db:migrate` for migration 0009. Existing assigned jobs await explicit team acceptance; jobs already on the
+way/on scene can continue. Visible workspaces refresh every 15 seconds. Notifications and timed escalation remain
+follow-up work; this slice does not send external messages or infer that a forecast is a confirmed outage.
 Task updates require an authorized officer or regional admin and an active alert. Completion is terminal;
 retrying the same update is safe, and competing updates cannot reopen a completed job.

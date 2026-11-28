@@ -4,12 +4,17 @@ import type { ListIncidents } from "../../../../application/ports/in/list-incide
 import type { Replay } from "../../../../application/ports/in/replay.js";
 import { BadRequestError } from "../errors.js";
 import { Hono } from "hono";
+import { IncidentWorkspaceResponse, IncidentCoordinationRequest } from "@firstreach/contracts";
+import type { GetIncidentWorkspace, UpdateIncidentCoordination } from "../../../../application/ports/in/incident-workspace.js";
+import { toTaskSummary } from "../mappers.js";
 import type { GetAlert, GetAlertPerson, ListAlerts, RunSignals, SetContactStatus } from "../../../../application/ports/in/alerts.js";
 import type { AppEnv } from "../auth.js";
 import { toAlertDetail, toAlertPersonDetail, toAlertSummaryList, toContactUpdate, toSignalRunReport } from "../mappers.js";
 import { Id, parseWith } from "../validate.js";
 
 export type AlertRouteDeps = {
+  getIncidentWorkspace?: GetIncidentWorkspace;
+  updateIncidentCoordination?: UpdateIncidentCoordination;
   runSignals: RunSignals;
   replay?: Replay;
   listAlerts: ListAlerts;
@@ -25,6 +30,19 @@ export const alertRoutes = (deps: AlertRouteDeps) =>
     .get("/incidents", async (c) => {
       const items = await deps.listIncidents.execute(c.get("actor"));
       return c.json(IncidentList.parse({ items: items.map((i) => ({ ...i, openedAt: i.openedAt.toISOString(), updatedAt: i.updatedAt.toISOString() })) }));
+    })
+    .get("/incidents/:id", async (c) => {
+      if (!deps.getIncidentWorkspace) return c.notFound();
+      const v = await deps.getIncidentWorkspace.execute(c.get("actor"), parseWith(Id, c.req.param("id")));
+      return c.json(IncidentWorkspaceResponse.parse({ ...v, openedAt: v.openedAt.toISOString(),
+        coordination: { ...v.coordination, events: v.coordination.events.map(e => ({ ...e, at: e.at.toISOString() })) },
+        requests: v.requests.map(r => ({ ...r, task: toTaskSummary({ ...r.task, completionNote: null }, { teamName: r.teamName, lastEvent: null }) })) }));
+    })
+    .post("/incidents/:id/coordination", async (c) => {
+      if (!deps.updateIncidentCoordination) return c.notFound();
+      const body = parseWith(IncidentCoordinationRequest, await c.req.json().catch(() => null));
+      const result = await deps.updateIncidentCoordination.execute(c.get("actor"), parseWith(Id, c.req.param("id")), body);
+      return c.json({ version: result.version });
     })
     .post("/signals/run", async (c) => {
       if (deps.replay && (await deps.replay.get(c.get("actor"))).at)

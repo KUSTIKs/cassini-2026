@@ -21,6 +21,8 @@ export const TaskQueue = ({ tasks, selectedId, onSelect, now }: Props) => (
                 <span className={styles.rowContext}>{taskContext(t)}</span>
                 <span className={styles.rowMeta}>
                   <span className={styles.state} data-state={t.response.state}>{RESPONSE_STATE_LABEL[t.response.state]}</span>
+                  {t.response.state === "open" && <span>{t.response.acknowledgement ? "Dispatch acknowledged" : "Needs acknowledgement"}</span>}
+                  {t.response.state === "assigned" && <span>{t.response.acceptance ? "Accepted" : "Awaiting acceptance"}</span>}
                   {t.response.teamName && <span>{t.response.teamName}</span>}
                   {t.response.state === "open" && <span>open {openFor(t.response.createdAt, now)}</span>}
                   {t.task.route?.rerouteReason && <span className={styles.dot} aria-label="route changed" />}

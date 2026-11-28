@@ -26,6 +26,7 @@ type Props = {
   municipalities: Array<{ id: string; name: string }>;
   /** Teams that cover this municipality: who a dispatcher can assign. */
   teams: TeamDto[];
+  organisations: Array<{ id: string; name: string }>;
   /** Base name per team id, to say where routes start. */
   baseNames: Record<string, string>;
   /** "Your team: …" for responders; null for coordinators. */
@@ -41,11 +42,11 @@ const BASIS_LABEL: Record<NonNullable<TaskResponse["route"]>["basis"], string> =
 };
 
 /** Flow 4 response console: grouped queue, the selected task with what this person may do, its timeline, the map. */
-export const CrewView = ({ now, municipalityId, initialTasks, hazards, substations, municipalities, selectedTaskId, teams, baseNames, heading, guide }: Props) => {
+export const CrewView = ({ now, municipalityId, initialTasks, hazards, substations, municipalities, selectedTaskId, teams, organisations, baseNames, heading, guide }: Props) => {
   const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
   const [selectedId, setSelectedId] = useState<string | null>(
-    initialTasks.find((t) => t.task.id === selectedTaskId)?.task.id ?? initialTasks.find((t) => t.access.progress)?.task.id ?? initialTasks[0]?.task.id ?? null,
+    initialTasks.find((t) => t.task.id === selectedTaskId)?.task.id ?? initialTasks.find((t) => t.access.progress || t.access.accept)?.task.id ?? initialTasks[0]?.task.id ?? null,
   );
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -107,7 +108,7 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
         <div>
           <h1>{heading ?? "Response tasks"}</h1>
           <p>
-            {heading ? `${tasks.filter((t) => t.access.progress).length} with your team · ` : ""}
+            {heading ? `${tasks.filter((t) => t.access.progress || t.access.accept).length} with your team · ` : ""}
             {tasks.filter((t) => t.response.state === "open").length} open · Flood information as of {when(now)}.
           </p>
           <p className={styles.guide}>{guide}</p>
@@ -178,7 +179,12 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
                 {selected.task.bring.map((b) => <span key={b} className={styles.chip}>{BRING_LABEL[b] ?? b}</span>)}
               </div>
 
-              <TaskActions key={`actions:${selected.task.id}`} view={selected} teams={teams} onChanged={changed} />
+              <p className={styles.note}>{selected.response.acknowledgement ? `Dispatch acknowledged ${when(selected.response.acknowledgement.at)}` : "Awaiting dispatch acknowledgement"}
+                {selected.response.state === "assigned" && !selected.response.acceptance && " · Awaiting team acceptance"}
+                {selected.response.acceptance && ` · Team accepted ${when(selected.response.acceptance.at)}`}
+                {selected.response.acceptance?.expectedArrivalAt && ` · ETA ${when(selected.response.acceptance.expectedArrivalAt)}`}
+              </p>
+              <TaskActions key={`actions:${selected.task.id}`} view={selected} teams={teams} organisations={organisations} onChanged={changed} />
 
               {selected.access.progress || selected.access.claim || selected.access.assign ? (
                 <>

@@ -1,4 +1,6 @@
 import { PostgresReplayStore } from "../adapters/out/postgres/replay-store.js";
+import { PostgresIncidentCoordinationRepository } from "../adapters/out/postgres/incident-coordination-repository.js";
+import { GetIncidentWorkspaceUseCase, UpdateIncidentCoordinationUseCase } from "../application/use-cases/incident-workspace.js";
 import { ReplayUseCase } from "../application/use-cases/replay.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -64,6 +66,7 @@ export const buildContainer = (config: Config) => {
   const alerts = new PostgresAlertRepository(db);
   const contacts = new PostgresContactRepository(db);
   const tasks = new PostgresTaskRepository(db);
+  const coordination = new PostgresIncidentCoordinationRepository(db);
   const audit = new PostgresAuditRepository(db);
   const sources = enabledSignalSources(config);
   const areas = new NominatimAreaGateway({ baseUrl: config.nominatimUrl, countryCodes: "cz" });
@@ -105,7 +108,7 @@ export const buildContainer = (config: Config) => {
     getCurrentUser: new GetCurrentUserUseCase({ users }),
     listUsers: new ListUsersUseCase({ users }),
     createMunicipality: new CreateMunicipalityUseCase({ municipalities, users, clock, newId }),
-    listMunicipalities: new ListMunicipalitiesUseCase(repos),
+    listMunicipalities: new ListMunicipalitiesUseCase({ ...repos, directory }),
     getMunicipalitySetup: new GetMunicipalitySetupUseCase(repos),
     searchAreas: new SearchAreasUseCase(areas),
     setMunicipalityArea: new SetMunicipalityAreaUseCase({ ...repos, areas }),
@@ -116,12 +119,14 @@ export const buildContainer = (config: Config) => {
       onSourceError: (id, error) => console.warn(`Signal source "${id}" failed:`, (error as Error).message),
     }),
     listAlerts: new ListAlertsUseCase({ alerts }),
-    listIncidents: new ListIncidentsUseCase({ municipalities, alerts, contacts, tasks }),
+    listIncidents: new ListIncidentsUseCase({ municipalities, alerts, contacts, tasks, directory }),
+    getIncidentWorkspace: new GetIncidentWorkspaceUseCase({ coordination, municipalities, alerts, contacts, tasks, users, directory }),
+    updateIncidentCoordination: new UpdateIncidentCoordinationUseCase({ coordination, alerts, clock: eventClock, newId }),
     getAlert: new GetAlertUseCase({ ...repos, directory, alerts, signals, contacts, tasks, audit, clock: eventClock, newId }),
     getAlertPerson: new GetAlertPersonUseCase({ ...repos, directory, alerts, contacts, tasks, audit, clock: eventClock, newId }),
     setContactStatus: new SetContactStatusUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
     crew: {
-      respondToTask: new RespondToTaskUseCase({ tasks, directory, audit, users, clock: eventClock, newId }),
+      respondToTask: new RespondToTaskUseCase({ tasks, directory, audit, users, alerts, clock: eventClock, newId }),
       getTaskTimeline: new GetTaskTimelineUseCase({ tasks, directory, users }),
       getDirectory: new GetDirectoryUseCase({ directory, users }),
       saveFacility: new SaveFacilityUseCase({ directory, newId }),

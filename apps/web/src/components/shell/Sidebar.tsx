@@ -19,6 +19,7 @@ export const Sidebar = ({ user }: { user: UserSummary | null }) => (
     <nav aria-label="Main" className={styles.nav}>
       {user && isResponseOnly(user) ? (
         <>
+          <NavLink href="/incidents" icon={<AlertIcon />}>Incidents</NavLink>
           <NavLink href="/crew" icon={<MapIcon />}>Tasks</NavLink>
           <NavLink href="/organisations" icon={<BoltIcon />}>Teams and bases</NavLink>
         </>

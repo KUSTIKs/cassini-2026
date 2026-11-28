@@ -77,6 +77,8 @@ export const toTaskSummary = (t: Task, extra: { teamName: string | null; lastEve
   escalation: t.escalation && { ...t.escalation, at: t.escalation.at.toISOString() },
   lastEvent: extra.lastEvent && { kind: extra.lastEvent.kind, at: extra.lastEvent.at.toISOString(), text: extra.lastEvent.text },
   createdAt: t.createdAt.toISOString(), completionNote: t.completionNote, completedAt: iso(t.completedAt),
+  acknowledgement: t.acknowledgement ? { ...t.acknowledgement, at: t.acknowledgement.at.toISOString() } : null,
+  acceptance: t.acceptance ? { ...t.acceptance, at: t.acceptance.at.toISOString(), expectedArrivalAt: iso(t.acceptance.expectedArrivalAt) } : null,
 });
 const toTask = (t: (Task & { teamName?: string | null; lastEvent?: TaskEvent | null }) | null): TaskSummary | null =>
   t && toTaskSummary(t, { teamName: t.teamName ?? null, lastEvent: t.lastEvent ?? null });

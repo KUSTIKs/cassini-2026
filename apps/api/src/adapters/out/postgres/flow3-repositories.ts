@@ -26,11 +26,15 @@ const toTask = (row: TaskRow): Task => ({
   ...row,
   bring: row.bring as Bring[],
   escalation: row.escalation ? { ...row.escalation, at: new Date(row.escalation.at) } : null,
+  acknowledgement: row.acknowledgement ? { ...row.acknowledgement, at: new Date(row.acknowledgement.at) } : null,
+  acceptance: row.acceptance ? { ...row.acceptance, at: new Date(row.acceptance.at), expectedArrivalAt: row.acceptance.expectedArrivalAt ? new Date(row.acceptance.expectedArrivalAt) : null } : null,
 });
 const toRow = (task: Task) => ({
   ...task,
   bring: [...task.bring],
   escalation: task.escalation ? { ...task.escalation, at: task.escalation.at.toISOString() } : null,
+  acknowledgement: task.acknowledgement ? { ...task.acknowledgement, at: task.acknowledgement.at.toISOString() } : null,
+  acceptance: task.acceptance ? { ...task.acceptance, at: task.acceptance.at.toISOString(), expectedArrivalAt: task.acceptance.expectedArrivalAt?.toISOString() ?? null } : null,
 });
 const toEventRow = (e: TaskEvent) => ({
   id: e.id, taskId: e.taskId, alertId: e.alertId, at: e.at, actorId: e.actorId, teamId: e.teamId,
@@ -48,8 +52,8 @@ export class PostgresTaskRepository implements TaskRepository {
   }
   async replace(expected: Task, next: Task, events: readonly TaskEvent[]) {
     return this.db.transaction(async (tx) => {
-      const [row] = await tx.update(tasks).set(toRow(next))
-        .where(and(eq(tasks.id, expected.id), eq(tasks.updatedAt, expected.updatedAt))).returning({ id: tasks.id });
+      const [row] = await tx.update(tasks).set(toRow({ ...next, revision: (expected.revision ?? 0) + 1 }))
+        .where(and(eq(tasks.id, expected.id), eq(tasks.revision, expected.revision ?? 0), eq(tasks.updatedAt, expected.updatedAt))).returning({ id: tasks.id });
       if (!row) return false;
       if (events.length > 0) await tx.insert(taskEvents).values(events.map(toEventRow));
       return true;

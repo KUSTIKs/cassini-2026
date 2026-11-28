@@ -1,4 +1,5 @@
 import "server-only";
+import { IncidentWorkspaceResponse, type IncidentCoordinationRequest } from "@firstreach/contracts";
 import {
   TaskActionResponse, TaskTimelineResponse, DirectoryResponse, FacilityDto, IncidentList, ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, type TaskActionRequest, type SaveFacilityRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
 } from "@firstreach/contracts";
@@ -65,6 +66,8 @@ export const api = {
     ),
   runSignals: (at: string) => request("/signals/run", json("POST", { at }), SignalRunReport),
   listIncidents: () => request("/incidents", {}, IncidentList),
+  incidentWorkspace: (id: string) => request(`/incidents/${encodeURIComponent(id)}`, {}, IncidentWorkspaceResponse),
+  coordinateIncident: (id: string, body: IncidentCoordinationRequest) => request(`/incidents/${encodeURIComponent(id)}/coordination`, json("POST", body), null),
   listAlerts: (municipalityId: string) => request(`/municipalities/${encodeURIComponent(municipalityId)}/alerts`, {}, AlertSummaryList),
   getAlert: (id: string) => request(`/alerts/${encodeURIComponent(id)}`, {}, AlertDetail),
   /** Logged by the API: every call is an access to a named person. */

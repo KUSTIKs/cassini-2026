@@ -132,8 +132,8 @@ export class InMemoryTaskRepository implements TaskRepository {
   async get(id: string) { return this.items.get(id) ?? null; }
   async replace(expected: Task, next: Task, events: readonly TaskEvent[]) {
     const current = this.items.get(expected.id);
-    if (!current || current.updatedAt.getTime() !== expected.updatedAt.getTime()) return false;
-    this.items.set(next.id, next);
+    if (!current || (current.revision ?? 0) !== (expected.revision ?? 0) || current.updatedAt.getTime() !== expected.updatedAt.getTime()) return false;
+    this.items.set(next.id, { ...next, revision: (expected.revision ?? 0) + 1 });
     this.eventLog.push(...events);
     return true;
   }

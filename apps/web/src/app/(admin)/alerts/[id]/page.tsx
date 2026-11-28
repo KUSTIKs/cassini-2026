@@ -57,7 +57,7 @@ const AlertPage = async ({ params, searchParams }: Props) => {
       <PageHeader
         crumbs={[
           { label: "Incidents", href: "/incidents" },
-          { label: alert.municipalityName, href: `/municipalities/${alert.municipalityId}` },
+          { label: alert.municipalityName, href: `/incidents/${alert.id}` },
           { label: "Flood alert" },
         ]}
         actions={!alert.sealed && (

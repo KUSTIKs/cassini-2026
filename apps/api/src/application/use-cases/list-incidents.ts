@@ -1,4 +1,5 @@
-import { can, type User } from "../../domain/access.js";
+import { can, canFollowResponse, type User } from "../../domain/access.js";
+import type { DirectoryRepository } from "../ports/out/directory-repository.js";
 import { countStates, groupByPerson, summarizeContact } from "../alert-people.js";
 import type { IncidentSummary, ListIncidents } from "../ports/in/list-incidents.js";
 import type { AlertRepository } from "../ports/out/alert-repository.js";
@@ -12,10 +13,12 @@ export class ListIncidentsUseCase implements ListIncidents {
     alerts: AlertRepository;
     contacts: ContactRepository;
     tasks: TaskRepository;
+    directory?: DirectoryRepository;
   }) {}
 
   async execute(actor: User): Promise<IncidentSummary[]> {
-    const visible = (await this.deps.municipalities.list()).filter((m) => can(actor, "municipality.view", m.id));
+    const dir = await this.deps.directory?.load();
+    const visible = (await this.deps.municipalities.list()).filter((m) => dir ? canFollowResponse(actor, m.id, dir) : can(actor, "municipality.view", m.id));
     const groups = await Promise.all(visible.map(async (m) => {
       const alerts = (await this.deps.alerts.listByMunicipality(m.id)).filter((a) => a.status === "active");
       return Promise.all(alerts.map(async (a): Promise<IncidentSummary> => {

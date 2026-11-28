@@ -19,8 +19,8 @@ type Props = { searchParams: Promise<{ crew?: string; municipality?: string; tas
 
 /** One line per role: what you do on this screen. */
 const GUIDE = {
-  responder: "Take an open task near you, then update it as you go: On the way, On scene, Done. Can't get there? Hand it to water rescue.",
-  dispatcher: "Assign each open task to a team. Cut-off people need a team with a boat.",
+  responder: "Accept your team's assignments or take an open task, then report On the way, On scene and Done. Can't get there? Hand it to water rescue.",
+  dispatcher: "Acknowledge assistance requests, then assign a team. Assignment stays pending until the team accepts. Cut-off people need a boat team.",
   coordinator: "Every team's work in the region. Names stay with the team that has the task.",
 } as const;
 
@@ -94,6 +94,7 @@ const CrewPageContent = async ({ searchParams }: Props) => {
         hazards={hazards.data}
         substations={substations.data.substations}
         teams={covering.flatMap((o) => o.teams)}
+        organisations={covering.filter(o => o.canManage).map(o => ({ id: o.id, name: o.name }))}
         baseNames={baseNames}
         heading={myTeams.length ? `Your team: ${myTeams.join(", ")}` : null}
         guide={guide}

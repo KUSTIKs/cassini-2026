@@ -18,7 +18,7 @@ const IncidentsPage = async () => {
       <PageHeader crumbs={[{ label: "Incidents" }]} actions={<ButtonLink href="/municipalities" size="sm">Municipalities</ButtonLink>} />
       <header className={styles.intro}>
         <h1>Active incidents</h1>
-        <p>Flood alerts in the municipalities you can view. Open an incident to work its ranked list.</p>
+        <p>Coordinate the response, follow assistance requests, and see what still needs an owner.</p>
       </header>
       {!result.ok ? <div className={styles.pad}><Notice tone="error">{result.error.message}</Notice></div> :
         items.length === 0 ? <div className={styles.pad}><EmptyState title="No active incidents"

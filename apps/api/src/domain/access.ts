@@ -40,6 +40,7 @@ export type Permission =
   | "municipality.setup" // area, substations
   | "register.upload"
   | "task.update"
+  | "incident.coordinate"
   | "replay.control"
   | "signals.run" // poll the signal sources now (demo: the replay clock)
   | "organisation.create";
@@ -51,7 +52,7 @@ const grantAllows = (grant: RoleGrant, permission: Permission, municipalityId?: 
     case "grid_operator":
       return permission === "municipality.view" || permission === "register.upload";
     case "municipality_officer":
-      return permission === "replay.control" || ((permission === "municipality.view" || permission === "task.update") && municipalityId === grant.municipalityId);
+      return permission === "replay.control" || ((permission === "municipality.view" || permission === "task.update" || permission === "incident.coordinate") && municipalityId === grant.municipalityId);
     case "dispatcher":
     case "responder":
       // What responders may do depends on the task and their team: see taskAccess below.
@@ -102,6 +103,8 @@ export const canManageOrganisation = (user: User, organisationId: string) =>
 export const teamsOf = (user: User) => user.grants.flatMap((g) => (g.role === "responder" ? [g.teamId] : []));
 
 export type TaskAccess = {
+  acknowledge: boolean;
+  accept: boolean;
   /** The task appears in the user's queue or on their alert. */
   see: boolean;
   /** Name, address and phone (only while it's theirs to handle). */
@@ -114,7 +117,7 @@ export type TaskAccess = {
   progress: boolean;
 };
 
-const NONE: TaskAccess = { see: false, details: false, claim: false, assign: false, progress: false };
+const NONE: TaskAccess = { see: false, details: false, claim: false, assign: false, progress: false, acknowledge: false, accept: false };
 
 /** Capability a team needs for the task: a cut-off person needs a boat. */
 export const requiredCapability = (task: Task) => (task.escalation?.kind === "water_rescue" ? "boat" : null);
@@ -139,13 +142,14 @@ export const taskAccess = (user: User, task: Task, dir: Directory): TaskAccess =
     access = {
       see: access.see || !!a.see, details: access.details || !!a.details, claim: access.claim || !!a.claim,
       assign: access.assign || !!a.assign, progress: access.progress || !!a.progress,
+      acknowledge: access.acknowledge || !!a.acknowledge, accept: access.accept || !!a.accept,
     };
   };
 
   for (const g of user.grants) {
     switch (g.role) {
       case "regional_admin":
-        add({ see: true, assign: !done });
+        add({ see: true, acknowledge: !done && !task.acknowledgement, assign: !done && !!task.acknowledgement });
         break;
       case "municipality_officer":
         if (g.municipalityId === task.municipalityId) add({ see: true });
@@ -154,7 +158,9 @@ export const taskAccess = (user: User, task: Task, dir: Directory): TaskAccess =
         const org = orgById(dir, g.organisationId);
         if (!org || !covers(org, task.municipalityId)) break;
         const ours = team?.organisationId === org.id;
-        add({ see: true, assign: !done, details: ours && !done, progress: ours && !done });
+        add({ see: true, acknowledge: !done && !task.acknowledgement && (!team || ours),
+          assign: !done && task.acknowledgement?.organisationId === org.id,
+          details: ours && !done, progress: ours && !done && (!!task.acceptance || task.state === "en_route" || task.state === "on_scene") });
         break;
       }
       case "responder": {
@@ -162,9 +168,10 @@ export const taskAccess = (user: User, task: Task, dir: Directory): TaskAccess =
         if (!mine) break;
         const org = orgById(dir, mine.organisationId);
         if (task.teamId === mine.id) {
-          add({ see: true, details: !done, progress: !done });
+          add({ see: true, details: !done, accept: !done && task.state === "assigned" && !task.acceptance,
+            progress: !done && (!!task.acceptance || task.state === "en_route" || task.state === "on_scene") });
         } else if (open && org && covers(org, task.municipalityId)) {
-          add({ see: true, claim: need === null || mine.capabilities.includes(need) });
+          add({ see: true, claim: (!task.acknowledgement || task.acknowledgement.organisationId === org.id) && (need === null || mine.capabilities.includes(need)) });
         }
         break;
       }

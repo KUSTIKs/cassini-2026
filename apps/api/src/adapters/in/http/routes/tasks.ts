@@ -87,7 +87,7 @@ export const taskRoutes = (deps: CrewRoutingDeps) =>
       if (!deps.getTaskTimeline) return c.notFound();
       const t = await deps.getTaskTimeline.execute(c.get("actor"), parseWith(Id, c.req.param("id")));
       const last = [...t.events].reverse().find((e) => e.kind !== "position") ?? null;
-      const teamName = t.events.findLast((e) => e.kind === "assigned")?.teamName ?? null;
+      const teamName = t.events.findLast((e) => e.kind === "assigned" || e.kind === "accepted")?.teamName ?? null;
       return c.json(TaskTimelineResponse.parse({
         task: toTaskSummary(t.task, { teamName: t.task.teamId ? teamName : null, lastEvent: last }),
         access: t.access,

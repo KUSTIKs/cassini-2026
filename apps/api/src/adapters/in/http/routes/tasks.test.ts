@@ -43,12 +43,16 @@ import { krnovReplaySignals } from "../../../out/signals/krnov-replay-signals.js
 import { FixtureRoutingGateway } from "../../../out/routing/fixture-routing-gateway.js";
 import { createHttpApp } from "../app.js";
 import { createSessionCodec } from "../session.js";
+import { InMemoryIncidentCoordinationRepository } from "../../../out/memory/incident-coordination-repository.js";
+import { GetIncidentWorkspaceUseCase, UpdateIncidentCoordinationUseCase } from "../../../../application/use-cases/incident-workspace.js";
+import { IncidentWorkspaceResponse } from "@firstreach/contracts";
 
 const OFFICER_ID = "00000000-0000-4000-8000-000000000003";
 const OTHER_OFFICER_ID = "00000000-0000-4000-8000-000000000004";
 const KRNOV_ID = "00000000-0000-4000-8000-0000000000aa";
 const RESPONDER_ID = "00000000-0000-4000-8000-000000000005";
 const OPEN_TASK_ID = "00000000-0000-4000-8000-000000000099";
+const INCIDENT_ID = "00000000-0000-4000-8000-000000000097";
 const replaySignals = await krnovReplaySignals();
 
 /**
@@ -93,6 +97,8 @@ const build = () => {
 
   // The response side: one fire service covering the region, its Krnov crew, and a member of that crew.
   const directory = new InMemoryDirectoryRepository();
+  const coordination = new InMemoryIncidentCoordinationRepository();
+  alerts.items.set(INCIDENT_ID, { id: INCIDENT_ID, municipalityId: KRNOV_ID, status: "active", openedAt: clock(), updatedAt: clock(), signalIds: [], people: [], substations: [] });
   directory.organisations.set("org-hzs", { id: "org-hzs", name: "Fire service", kind: "fire_rescue", coverage: "region" });
   directory.teams.set("crew-krnov-1", { id: "crew-krnov-1", organisationId: "org-hzs", name: "Krnov crew 1", baseFacilityId: null, capabilities: ["generator", "transport"] });
   repos.users.items.set(RESPONDER_ID, {
@@ -130,6 +136,8 @@ const build = () => {
     runSignals: new RunSignalsUseCase({ ...repos, sources: [], signals, alerts, newId }),
     listAlerts: new ListAlertsUseCase({ alerts }),
     listIncidents: new ListIncidentsUseCase({ ...repos, ...flow3, alerts }),
+    getIncidentWorkspace: new GetIncidentWorkspaceUseCase({ ...repos, ...flow3, alerts, directory, coordination }),
+    updateIncidentCoordination: new UpdateIncidentCoordinationUseCase({ alerts, coordination, clock, newId }),
     getAlert: new GetAlertUseCase({ ...repos, ...flow3, alerts, signals, clock, newId }),
     getAlertPerson: new GetAlertPersonUseCase({ ...repos, ...flow3, alerts, clock, newId }),
     setContactStatus: new SetContactStatusUseCase({ ...repos, ...flow3, alerts, clock, newId }),
@@ -166,6 +174,19 @@ const post = (body: unknown): RequestInit => ({
 });
 
 describe("crew routing HTTP adapter", { timeout: 30_000 }, () => {
+  it("protects incident workspaces, validates coordination, and guards stale handovers", async () => {
+    const { app, call } = await signedInApp();
+    expect((await app.request(`/incidents/${INCIDENT_ID}`)).status).toBe(401);
+    expect((await app.request(`/incidents/${INCIDENT_ID}/coordination`, post({ action: "coordinate", expectedVersion: 0 }))).status).toBe(401);
+    expect((await call("/incidents/not-a-uuid")).status).toBe(400);
+    expect((await call(`/incidents/${INCIDENT_ID}/coordination`, post({ action: "coordinate" }))).status).toBe(400);
+    expect((await call(`/incidents/${INCIDENT_ID}/coordination`, post({ action: "coordinate", expectedVersion: 0 }))).status).toBe(200);
+    const v = IncidentWorkspaceResponse.parse(await (await call(`/incidents/${INCIDENT_ID}`)).json());
+    expect(v.coordination.coordinatorName).toBe("Officer");
+    expect((await call(`/incidents/${INCIDENT_ID}/coordination`, post({ action: "summary", expectedVersion: 0, summary: "stale edit" }))).status).toBe(400);
+    const other = await signedInApp(OTHER_OFFICER_ID);
+    expect((await other.call(`/incidents/${INCIDENT_ID}`)).status).toBe(403);
+  });
   it("requires a session like every other route", async () => {
     const app: App = build();
     const res = await app.request("/tasks/open?crewId=crew-krnov-1");
@@ -244,12 +265,15 @@ describe("crew routing HTTP adapter", { timeout: 30_000 }, () => {
     expect((await call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "reopen" }))).status).toBe(400);
     expect((await call("/tasks/00000000-0000-4000-8000-000000000098/actions", post({ action: "start" }))).status).toBe(404);
 
+    expect((await call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "start" }))).status).toBe(403);
+    const accepted = await call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "accept", etaMinutes: 20 }));
+    expect(TaskActionResponse.parse(await accepted.json()).task.acceptance?.expectedArrivalAt).toBeTruthy();
     const started = TaskActionResponse.parse(await (await call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "start" }))).json());
     expect(started.task.state).toBe("en_route");
     const finished = await call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "finish", note: "Generator delivered" }));
     expect(TaskActionResponse.parse(await finished.json()).task.state).toBe("done");
     const timeline = TaskTimelineResponse.parse(await (await call(`/tasks/${OPEN_TASK_ID}/timeline`)).json());
-    expect(timeline.events.map((e) => e.text)).toEqual(["On the way", "Done: Generator delivered"]);
+    expect(timeline.events.map((e) => e.text)).toEqual(["Team accepted the assignment; ETA 20 min", "On the way", "Done: Generator delivered"]);
 
     const officer = await signedInApp();
     expect((await officer.call(`/tasks/${OPEN_TASK_ID}/actions`, post({ action: "note", note: "hi" }))).status).toBe(403);

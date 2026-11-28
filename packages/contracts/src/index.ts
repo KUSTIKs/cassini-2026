@@ -266,7 +266,7 @@ export type Escalation = z.infer<typeof Escalation>;
 
 /** The latest line of a task's timeline, shown on the mayor's row. */
 export const TaskEventSummary = z.object({
-  kind: z.enum(["created", "needs_updated", "assigned", "status", "escalated", "position", "note"]),
+  kind: z.enum(["created", "needs_updated", "acknowledged", "accepted", "assigned", "status", "escalated", "position", "note"]),
   at: z.iso.datetime(),
   text: z.string().nullable(),
 });
@@ -283,6 +283,8 @@ export const TaskSummary = z.object({
   createdAt: z.iso.datetime(),
   completionNote: z.string().nullable(),
   completedAt: z.iso.datetime().nullable(),
+  acknowledgement: z.object({ organisationId: z.string(), actorId: z.string(), at: z.iso.datetime() }).nullable(),
+  acceptance: z.object({ actorId: z.string(), at: z.iso.datetime(), expectedArrivalAt: z.iso.datetime().nullable() }).nullable(),
 });
 export type TaskSummary = z.infer<typeof TaskSummary>;
 
@@ -452,7 +454,7 @@ export const Task = z.object({
   route: TaskRoute.nullable(),
 });
 
-export const TaskAccess = z.object({ see: z.boolean(), details: z.boolean(), claim: z.boolean(), assign: z.boolean(), progress: z.boolean() });
+export const TaskAccess = z.object({ see: z.boolean(), details: z.boolean(), claim: z.boolean(), assign: z.boolean(), progress: z.boolean(), acknowledge: z.boolean(), accept: z.boolean() });
 export type TaskAccess = z.infer<typeof TaskAccess>;
 
 /** One task in a team's queue: the route, the response state, and what this viewer may do. */
@@ -565,6 +567,8 @@ export type IncidentList = z.infer<typeof IncidentList>;
 
 // ---------- response (Flow 4): teams take tasks and report progress ----------
 export const TaskActionRequest = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("acknowledge"), organisationId: z.uuid() }),
+  z.object({ action: z.literal("accept"), etaMinutes: z.number().int().min(1).max(1440).optional() }),
   z.object({ action: z.literal("claim"), teamId: z.string().optional() }),
   z.object({ action: z.literal("assign"), teamId: z.string() }),
   z.object({ action: z.literal("start") }),
@@ -583,6 +587,22 @@ export type TaskActionResponse = z.infer<typeof TaskActionResponse>;
 
 export const TaskTimelineResponse = z.object({ task: TaskSummary, access: TaskAccess, events: z.array(TaskEvent) });
 export type TaskTimelineResponse = z.infer<typeof TaskTimelineResponse>;
+
+export const IncidentCoordinationRequest = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("coordinate"), expectedVersion: z.number().int().nonnegative() }),
+  z.object({ action: z.literal("summary"), expectedVersion: z.number().int().nonnegative(), summary: z.string().max(1000) }),
+]);
+export type IncidentCoordinationRequest = z.infer<typeof IncidentCoordinationRequest>;
+export const IncidentWorkspaceResponse = z.object({
+  id: z.string(), municipalityName: z.string(), status: z.enum(["active", "closed"]), openedAt: z.iso.datetime(),
+  people: z.number(), notContacted: z.number(), needsHelp: z.number(), canCoordinate: z.boolean(), canCall: z.boolean(), canSeeRequests: z.boolean(), isCoordinator: z.boolean(),
+  coordination: z.object({ coordinatorId: z.string().nullable(), coordinatorName: z.string().nullable(), summary: z.string(), version: z.number(),
+    events: z.array(z.object({ id: z.string(), at: z.iso.datetime(), actorName: z.string(), text: z.string() })) }),
+  attention: z.object({ awaitingAcknowledgement: z.number(), awaitingAssignment: z.number(), awaitingAcceptance: z.number(), inProgress: z.number(), completed: z.number(), cutOff: z.number() }),
+  requests: z.array(z.object({ task: TaskSummary, organisationName: z.string().nullable(), teamName: z.string().nullable() })),
+  participants: z.array(z.object({ id: z.string(), name: z.string(), requests: z.number(), accepted: z.number() })),
+});
+export type IncidentWorkspaceResponse = z.infer<typeof IncidentWorkspaceResponse>;
 
 // ---------- directory: organisations, bases, teams ----------
 export const Equipment = z.enum(["boat", "generator", "oxygen", "transport", "medical", "high_vehicle"]);
