@@ -90,7 +90,8 @@ regional crisis manager who is also a town's officer.
 | `regional_admin` | Regional crisis management (or whoever runs FirstReach for a region) | Create municipalities, set area, find substations, upload a register |
 | `grid_operator` | The distribution company's register team (ČEZ Distribuce, EG.D, PREdistribuce) | See every municipality's setup, upload the register |
 | `municipality_officer` | Mayor or flood duty officer | See their own municipality only (Flow 3 will add the alert list) |
-| `crew` *(not built)* | Fire brigade unit | Their assigned tasks (Flow 4) |
+| `dispatcher` | Runs one response organisation (e.g. HZS operations centre) | Its bases and teams; assigns tasks in its area; sees the person once its team has the task |
+| `responder` | Member of one team (e.g. HZS Krnov, water rescue) | Open tasks in the organisation's area (no names); takes them; the team's own tasks with names; status updates |
 
 **How people get accounts (no self sign-up):**
 1. The first regional admin is created at deployment by a command (`pnpm --filter @firstreach/api users:bootstrap`), never in the portal.
@@ -141,6 +142,9 @@ Each flow lists: **actor → trigger → steps → what they see → what's stor
   - **Left:** a map with the flood zone, red substations, and person pins coloured by urgency.
   - **Right:** the ranked list (name, reason string, hours left, phone).
   - **Top:** summary counters (`total / reached / needs help / not reached`).
+- **Call queue (built):** "Start calling" opens the most urgent person not yet reached; one tap per outcome (keys 1–4,
+  N skip, Esc back) saves and moves to the next person; the panel keeps their street on a map and shows what the response
+  team is doing.
 - **Steps:**
   1. Click a person to open a detail drawer: address, device, backup, carer, and a call script. **Every open is logged.**
   2. Call, then set a status:
@@ -152,16 +156,25 @@ Each flow lists: **actor → trigger → steps → what they see → what's stor
 - **Stored:** ContactStatus, Task, AuditLog.
 - **This is the mayor's evidence for the Water Act §78 duty** (see `PROJECT.md` §3.1).
 
-### Flow 4: Fire crew gets a task and drives there
-- **Actor:** an HZS crew (or volunteer firefighters) with a phone.
-- **Trigger:** a Task is assigned (from Flow 3). Demo: the crew view open on a phone, or in a second browser window.
-- **Steps:**
-  1. Crew sees the task card: address, what to bring, contact, and the reason (*"ventilator, ~3 h battery"*).
-  2. Tap **Route**: crew position (phone GNSS, including Galileo) → address, **avoiding the flood polygon** (OpenRouteService `avoid_polygons`).
-  3. Status: `en_route`, then `done` (with a note: delivered generator / transferred to hospital / other).
-- **Mayor's screen updates live** (Server-Sent Events).
-- **Stored:** Task state, route, AuditLog.
-- **Demo vs real:** before 15 Sept the route avoids the *predicted* zone (Q100). After Flow 5 it avoids the *observed* GFM extent.
+### Flow 4: A response team takes the task and goes
+- **Who responds** (`domain/response.ts`): organisations (HZS, the town's volunteer firefighters SDH, ambulance ZZS, police,
+  NGOs), each with an area (the region or listed municipalities), **bases** (station, depot, shelter, hospital, with
+  equipment and a status: operational / limited / flooded / closed) and **teams** (based at a base, with capabilities:
+  boat, generator, oxygen, transport, medical, high-clearance vehicle). Demo seed: `pnpm --filter @firstreach/api seed:response`.
+- **Task policy** (`taskAccess` in `domain/access.ts`): decided per task from the role, the task and the team.
+  Responders see open tasks in their organisation's area **without names** and take them if the team has what's needed;
+  the team that has a task sees the person and updates it; dispatchers assign within their area; officers follow their
+  town's tasks; the regional admin sees and assigns everything without names; the grid operator sees none.
+- **Lifecycle** (`domain/task.ts`): `open → assigned → en_route → on_scene → done` (a completion note is required).
+  **Cut off** → back to `open`, handed to **water rescue**: only teams with a boat can take it. It happens when a team
+  reports "can't reach", or automatically when routing finds no dry road or the drive ends in the water (unless the
+  team has a boat).
+- **Timeline** (`task_events`): created, needs updated, assigned, status, escalated, note, position. The team, the
+  dispatcher and the mayor see it; the mayor's row shows the latest line ("Team on the way · HZS Krnov, shift A").
+  Responders can share their phone position (phone GNSS, including Galileo; *general knowledge*), shown only to those
+  who may see the person.
+- **Routing** starts from the team's base unless it's flooded or closed, avoiding the flood areas (Flow 5 reroutes).
+- **Not built:** a soft lock so two officers don't call the same person; live push (screens poll); team availability.
 
 ### Flow 5: Satellite update (automatic)
 - **Trigger:** any signal plugin returns an `observed` signal. Demo: the `gfm` plugin, when the replay clock reaches 15 Sept and the Sentinel-1 polygon loads. *This is the same pipeline as Flow 2, only with stage `observed`; there's no GFM-specific code in the core.*

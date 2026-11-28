@@ -126,10 +126,10 @@ export const buildContainer = (config: Config) => {
       getDirectory: new GetDirectoryUseCase({ directory, users }),
       saveFacility: new SaveFacilityUseCase({ directory, newId }),
       planTaskRoute,
-      rerouteOpenTasks: new RerouteOpenTasksUseCase(crewTasks, signals, planTaskRoute),
+      rerouteOpenTasks: new RerouteOpenTasksUseCase(crewTasks, signals, planTaskRoute, directory),
       listOpenTasks: new ListOpenTasksUseCase({ routing: crewTasks, tasks, directory, people, register, audit, clock: eventClock, newId }),
-      getRouteHazards: new GetRouteHazardsUseCase(signals),
-      listCrewSubstations: new ListCrewSubstationsUseCase(substations, signals),
+      getRouteHazards: new GetRouteHazardsUseCase(signals, directory),
+      listCrewSubstations: new ListCrewSubstationsUseCase(substations, signals, directory),
     },
   });
 

@@ -10,6 +10,8 @@ import { AlertMap } from "@/features/alert/AlertMap";
 import { when } from "@/features/alert/labels";
 import { PersonPanel } from "@/features/alert/PersonPanel";
 import { PrintButton } from "@/features/alert/PrintButton";
+import { nextToCall, toCall } from "@/features/alert/queue";
+import { ButtonLink } from "@/components/ui/Button";
 import { api } from "@/lib/api-client";
 import styles from "./page.module.css";
 
@@ -42,6 +44,13 @@ const AlertPage = async ({ params, searchParams }: Props) => {
 
   const person = personId && !alert.sealed ? await api.getAlertPerson(alert.id, personId) : null;
   const people = filter === "all" ? alert.people : alert.people.filter((p) => p.contact.state === filter);
+  const queue = toCall(alert.people);
+  const currentId = person?.ok ? person.data.personId : null;
+  const next = nextToCall(alert.people, currentId);
+  const listHref = query({ filter });
+  const nextHref = next ? query({ person: next.personId, filter }) : listHref;
+  const left = queue.filter((p) => p.personId !== currentId).length;
+  const progress = left === 0 ? "last one to call" : `${left} more to call`;
 
   return (
     <>
@@ -51,7 +60,16 @@ const AlertPage = async ({ params, searchParams }: Props) => {
           { label: alert.municipalityName, href: `/municipalities/${alert.municipalityId}` },
           { label: "Flood alert" },
         ]}
-        actions={!alert.sealed && <PrintButton />}
+        actions={!alert.sealed && (
+          <>
+            {queue.length > 0 && !currentId && (
+              <ButtonLink href={query({ person: queue[0]!.personId, filter })} variant="primary" size="sm" scroll={false}>
+                Start calling · {queue.length}
+              </ButtonLink>
+            )}
+            <PrintButton />
+          </>
+        )}
       />
       <div className={styles.layout}>
         <section className={styles.main} aria-label="Ranked list">
@@ -71,7 +89,11 @@ const AlertPage = async ({ params, searchParams }: Props) => {
         </section>
         <aside className={styles.side} data-print="hide">
           {person?.ok ? (
-            <PersonPanel alertId={alert.id} person={person.data} municipalityName={alert.municipalityName} closeHref={query({ filter })} />
+            <div className={styles.calling}>
+              <PersonPanel alertId={alert.id} person={person.data} municipalityName={alert.municipalityName}
+                closeHref={listHref} nextHref={nextHref} progress={progress} />
+              <div className={styles.miniMap}><AlertMap alert={alert} selectedId={person.data.personId} /></div>
+            </div>
           ) : (
             <>
               {person && !person.ok && <Notice tone="error">{person.error.message}</Notice>}

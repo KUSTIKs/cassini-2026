@@ -1,6 +1,7 @@
 import type { User } from "../../domain/access.js";
 import { rerouteReason, selectRouteHazards } from "../../domain/route-hazards.js";
-import { authorize } from "../authorize.js";
+import { authorizeResponseArea } from "../authorize.js";
+import type { DirectoryRepository } from "../ports/out/directory-repository.js";
 import type { PlanTaskRoute } from "../ports/in/plan-task-route.js";
 import type { RerouteOpenTasks, RerouteOpenTasksResult } from "../ports/in/reroute-open-tasks.js";
 import type { SignalRepository } from "../ports/out/signal-repository.js";
@@ -16,10 +17,11 @@ export class RerouteOpenTasksUseCase implements RerouteOpenTasks {
     private readonly tasks: TaskRepository,
     private readonly signals: SignalRepository,
     private readonly planTaskRoute: PlanTaskRoute,
+    private readonly directory?: DirectoryRepository,
   ) {}
 
   async execute(actor: User, { now, municipalityId }: { now: Date; municipalityId: string }): Promise<RerouteOpenTasksResult> {
-    authorize(actor, "municipality.view", municipalityId);
+    await authorizeResponseArea(actor, municipalityId, this.directory);
     const selection = selectRouteHazards(await this.signals.list(), now);
     const result: RerouteOpenTasksResult = { basis: selection.basis, rerouted: [], unchanged: [], failed: [] };
 

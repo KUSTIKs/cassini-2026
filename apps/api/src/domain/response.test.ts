@@ -73,3 +73,14 @@ describe("task lifecycle", () => {
     expect(t).toMatchObject({ state: "open", teamId: null, escalation: { kind: "water_rescue", walkRemainingM: 140 } });
   });
 });
+
+describe("following a municipality's response picture", () => {
+  it("is open to coordinators of the town and to members of organisations that cover it", async () => {
+    const { canFollowResponse } = await import("./access.js");
+    expect(canFollowResponse(responder("vol"), "krnov", dir)).toBe(true);
+    expect(canFollowResponse(responder("vol"), "jesenik", dir)).toBe(false);
+    expect(canFollowResponse(dispatcher("hzs"), "jesenik", dir)).toBe(true);
+    expect(canFollowResponse(user(officerGrant("krnov")), "krnov", dir)).toBe(true);
+    expect(canFollowResponse(user({ role: "grid_operator", municipalityId: null }), "krnov", dir)).toBe(true);
+  });
+});

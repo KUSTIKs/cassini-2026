@@ -41,3 +41,14 @@ export const when = (iso: string) => dateTime.format(new Date(iso));
 
 /** Shown instead of a name when the viewer's role keeps names sealed. */
 export const sealedName = (rank: number) => `Person #${rank}`;
+
+/** Three unanswered calls send a crew to the door (domain/contact.ts, MAX_CALL_ATTEMPTS). */
+export const MAX_ATTEMPTS = 3;
+
+export const RESPONSE_LABEL: Record<NonNullable<AlertPerson["task"]>["state"], string> = {
+  open: "Waiting for a team",
+  assigned: "Team assigned",
+  en_route: "Team on the way",
+  on_scene: "Team on scene",
+  done: "Done",
+};

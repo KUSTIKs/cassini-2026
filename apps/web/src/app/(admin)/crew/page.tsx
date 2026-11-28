@@ -52,7 +52,7 @@ const CrewPageContent = async ({ searchParams }: Props) => {
 
   return (
     <>
-      <PageHeader crumbs={[{ label: "Tasks" }, { label: municipalities.find((m) => m.id === municipalityId)?.name ?? "Municipality" }]} />
+      <PageHeader crumbs={[{ label: "Tasks" }, ...(towns.ok && towns.data.items.some((m) => m.id === municipalityId) ? [{ label: towns.data.items.find((m) => m.id === municipalityId)!.name }] : [])]} />
       <CrewView
         key={municipalityId}
         now={now}

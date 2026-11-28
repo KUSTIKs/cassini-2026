@@ -175,3 +175,15 @@ export const taskAccess = (user: User, task: Task, dir: Directory): TaskAccess =
   return access;
 };
 
+/**
+ * The response picture of a municipality (flood map, substations, routes): coordinators who may view it,
+ * and dispatchers and responders whose organisation covers it. It shows no names.
+ */
+export const canFollowResponse = (user: User, municipalityId: string, dir: Directory) =>
+  can(user, "municipality.view", municipalityId) ||
+  user.grants.some((g) => {
+    const orgId = g.role === "dispatcher" ? g.organisationId : g.role === "responder" ? teamById(dir, g.teamId)?.organisationId : null;
+    const org = orgId ? orgById(dir, orgId) : null;
+    return !!org && covers(org, municipalityId);
+  });
+

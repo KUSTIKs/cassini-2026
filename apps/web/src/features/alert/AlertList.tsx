@@ -1,7 +1,8 @@
 import type { AlertPerson } from "@firstreach/contracts";
 import Link from "next/link";
 import { cx } from "@/lib/cx";
-import { BRING_LABEL, hours, sealedName, STATE_LABEL, urgencyOf } from "./labels";
+import { hours, sealedName, STATE_LABEL, urgencyOf } from "./labels";
+import { ResponseStatus } from "./ResponseStatus";
 import styles from "./AlertList.module.css";
 
 type Props = {
@@ -25,7 +26,7 @@ const Row = ({ person, selected, href }: { person: AlertPerson; selected: boolea
       </span>
       <span className={styles.status} data-state={person.contact.state}>
         {STATE_LABEL[person.contact.state]}
-        {person.task && <span className={styles.task}>{person.task.state === "done" ? "Task completed" : person.task.state === "en_route" ? "Crew en route" : person.task.bring.map((b) => BRING_LABEL[b]).join(", ")}</span>}
+        {person.task && <ResponseStatus task={person.task} compact />}
       </span>
     </>
   );

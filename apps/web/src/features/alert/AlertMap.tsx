@@ -57,7 +57,10 @@ export const AlertMap = ({ alert, selectedId }: { alert: AlertDetail; selectedId
     [alert, selectedId],
   );
 
+  const focus = alert.people.find((p) => p.personId === selectedId)?.details?.location ?? null;
   const fitTo = useMemo(() => {
+    // Calling someone: zoom to their street. Otherwise: everyone on the alert.
+    if (focus) return [focus.lng - 0.006, focus.lat - 0.003, focus.lng + 0.006, focus.lat + 0.003] as [number, number, number, number];
     const points = [...alert.substations.map((s) => s.location), ...alert.people.flatMap((p) => (p.details ? [p.details.location] : []))];
     if (points.length === 0) {
       const forecast = alert.signals.find((s) => s.stage === "forecast");
@@ -68,7 +71,7 @@ export const AlertMap = ({ alert, selectedId }: { alert: AlertDetail; selectedId
       Math.min(...points.map((p) => p.lng)) - pad, Math.min(...points.map((p) => p.lat)) - pad,
       Math.max(...points.map((p) => p.lng)) + pad, Math.max(...points.map((p) => p.lat)) + pad,
     ] as [number, number, number, number];
-  }, [alert]);
+  }, [alert, focus]);
 
   return (
     <div className={styles.frame}>

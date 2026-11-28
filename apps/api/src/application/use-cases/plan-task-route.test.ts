@@ -114,3 +114,41 @@ describe("PlanTaskRouteUseCase (fixture routing, Krnov replay)", { timeout: 30_0
     await expect(s.plan.execute(OFFICER, { taskId: "T-KRN-4", now: REPLAY.crewsDispatched })).rejects.toBeInstanceOf(TaskClosedError);
   });
 });
+
+describe("PlanTaskRouteUseCase: cut-off people go to water rescue", () => {
+  const build = async (route: () => Promise<never> | Promise<Awaited<ReturnType<FixtureRoutingGateway["route"]>>>, capabilities: Array<"boat" | "generator">) => {
+    const { InMemoryDirectoryRepository, InMemoryTaskRepository: ResponseTasks } = await import("../../adapters/out/memory/repositories.js");
+    const { openOrUpdateTask } = await import("../../domain/task.js");
+    const directory = new InMemoryDirectoryRepository();
+    directory.organisations.set("hzs", { id: "hzs", name: "Fire service", kind: "fire_rescue", coverage: "region" });
+    directory.teams.set("crew-krnov-1", { id: "crew-krnov-1", organisationId: "hzs", name: "Krnov crew", baseFacilityId: null, capabilities });
+    const response = new ResponseTasks();
+    const t = krnovTasks(KRNOV)[0]!;
+    response.items.set(t.id, { ...openOrUpdateTask(null, { reason: "needs_help", bring: ["generator"] }, { id: t.id, alertId: t.alertId, municipalityId: KRNOV, personId: t.personId, now: REPLAY.crewsDispatched }), teamId: "crew-krnov-1", state: "assigned" });
+    const repo = new InMemorySignalRepository();
+    await repo.upsert(signals);
+    const plan = new PlanTaskRouteUseCase(new InMemoryTaskRepository(krnovTasks(KRNOV)), new InMemoryPersonLocationRepository(krnovPersonLocations()), repo,
+      { route } as never, KRNOV_CREW_START, { tasks: response, directory, newId: () => crypto.randomUUID() });
+    return { plan, response, id: t.id };
+  };
+  const wet = async () => ({ line: { type: "LineString" as const, coordinates: [[17.68, 50.09], [17.69, 50.08]] as [number, number][] },
+    distanceM: 900, durationS: 120, endPoint: [17.69, 50.08] as [number, number], destinationInHazard: true, walkRemainingM: 140, provider: "test" });
+
+  it("hands the task over when the drive ends in the water, unless the team has a boat", async () => {
+    const noBoat = await build(wet, ["generator"]);
+    await noBoat.plan.execute(OFFICER, { taskId: noBoat.id, now: REPLAY.satelliteUpdate });
+    expect(await noBoat.response.get(noBoat.id)).toMatchObject({ state: "open", teamId: null, escalation: { kind: "water_rescue", walkRemainingM: 140 } });
+    expect(noBoat.response.eventLog.map((e) => e.text)).toEqual(["Cut off: The road ends 140 m short, in the water. Handed to water rescue."]);
+
+    const boat = await build(wet, ["boat"]);
+    await boat.plan.execute(OFFICER, { taskId: boat.id, now: REPLAY.satelliteUpdate });
+    expect((await boat.response.get(boat.id))!.escalation).toBeNull();
+  });
+
+  it("hands it over when no dry road leads there at all", async () => {
+    const { RouteNotFoundError } = await import("../../domain/routing-task.js");
+    const blocked = await build(async () => { throw new RouteNotFoundError("blocked"); }, ["generator"]);
+    await expect(blocked.plan.execute(OFFICER, { taskId: blocked.id, now: REPLAY.satelliteUpdate })).rejects.toBeInstanceOf(RouteNotFoundError);
+    expect(await blocked.response.get(blocked.id)).toMatchObject({ state: "open", escalation: { reason: "No dry road leads there" } });
+  });
+});

@@ -24,6 +24,7 @@
 .warn, .banner { background: var(--warning-soft); color: var(--warning); padding: 10px 12px; border-radius: var(--radius); font-size: var(--fs-sm); }
 .banner { margin: 12px 24px; }
 .error { color: var(--danger); font-size: var(--fs-sm); margin: 0; }
+.top + .error, .banner + .error { margin: 0 24px 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--danger-soft); }
 .mapWrap { grid-column: 2; grid-row: 1; position: sticky; top: 0; min-width: 0; height: max(480px, 65dvh); background: var(--surface-sunken); }
 .map { position: absolute; inset: 0; }
 .legend { position: absolute; left: 12px; bottom: 32px; max-width: min(360px, calc(100% - 24px)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; box-shadow: var(--shadow-pop); font-size: var(--fs-xs); color: var(--text-muted); }
