@@ -54,8 +54,8 @@ export const PersonPanel = ({ alertId, person, municipalityName, closeHref }: Pr
         <section className={styles.history} aria-label="Call history">
           <h3>History</h3>
           <ol>
-            {person.history.map((h) => (
-              <li key={h.at}>
+            {person.history.map((h, index) => (
+              <li key={`${h.at}:${index}`}>
                 <span>{STATE_LABEL[h.state]}{h.bring.length > 0 && `: ${h.bring.map((b) => BRING_LABEL[b]).join(", ")}`}</span>
                 <span className={styles.muted}>{when(h.at)}{h.byMe ? " · you" : ""}</span>
                 {h.note && <span className={styles.note}>{h.note}</span>}
