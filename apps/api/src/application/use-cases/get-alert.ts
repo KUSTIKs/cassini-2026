@@ -1,5 +1,5 @@
 import { canViewPersonDetails, type User } from "../../domain/access.js";
-import { countStates, groupByPerson, openTaskByPerson, summarizeContact } from "../alert-people.js";
+import { countStates, groupByPerson, currentTaskByPerson, summarizeContact } from "../alert-people.js";
 import { authorize } from "../authorize.js";
 import { NotFoundError } from "../errors.js";
 import type { AlertView, GetAlert, PersonDetails } from "../ports/in/alerts.js";
@@ -54,7 +54,7 @@ export class GetAlertUseCase implements GetAlert {
 
     const details = new Map(records.map((r) => [r.id, toPersonDetails(r)]));
     const history = groupByPerson(contacts);
-    const openTasks = openTaskByPerson(tasks);
+    const openTasks = currentTaskByPerson(tasks);
     const people = alert.people.map((p) => ({
       ...p,
       details: details.get(p.personId) ?? null,

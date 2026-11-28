@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { SetTaskProgressUseCase } from "../../../application/use-cases/set-task-progress.js";
 import { SetContactStatusUseCase } from "../../../application/use-cases/alert-person.js";
 import { ListOpenTasksUseCase } from "../../../application/use-cases/list-open-tasks.js";
 import { PlanTaskRouteUseCase } from "../../../application/use-cases/plan-task-route.js";
@@ -76,7 +77,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Postgres: mayor-to-crew task fl
         for (let i = 0; i < 3; i++) await calls.execute(officer, { alertId, personId: otherPersonId, state: "not_reached" });
         const door = (await list.execute(officer, {})).find((v) => v.task.personId === otherPersonId)!;
         expect(door.task.bring).toEqual(["door_check"]);
-        await deps.tasks.save({ ...(await deps.tasks.findOpen(alertId, personId))!, state: "done" });
+        const progress = new SetTaskProgressUseCase(deps);
+        await progress.execute(officer, { taskId, state: "en_route" });
+        expect((await routingTasks.findById(taskId))!.state).toBe("en_route");
+        await progress.execute(officer, { taskId, state: "done", note: "Delivered oxygen and confirmed backup." });
+        const completed = (await new PostgresTaskRepository(db).get(taskId))!;
+        expect(completed).toMatchObject({ state: "done", completedBy: officer.id, completedAt: now,
+          completionNote: "Delivered oxygen and confirmed backup." });
+        expect((await deps.audit.listByAlert(alertId)).some((e) => e.action === "status_change" && e.userId === officer.id)).toBe(true);
         expect((await routingTasks.findOpen()).some((t) => t.id === taskId)).toBe(false);
         await expect(plan.execute(officer, { taskId, now })).rejects.toThrow("done");
         await tx.update(alerts).set({ status: "closed" }).where(eq(alerts.id, alertId));

@@ -25,3 +25,14 @@ export const recheckRoutesAction = async (municipalityId: string) => {
   if (result.ok) revalidatePath("/crew");
   return result;
 };
+
+
+export const setTaskProgressAction = async (taskId: string, state: "en_route" | "done", note?: string) => {
+  const result = await api.setTaskProgress(taskId, state, note);
+  if (result.ok) {
+    revalidatePath("/crew");
+    revalidatePath("/incidents");
+    revalidatePath("/alerts", "layout");
+  }
+  return result;
+};

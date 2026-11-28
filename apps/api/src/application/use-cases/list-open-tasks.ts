@@ -33,7 +33,7 @@ export class ListOpenTasksUseCase implements ListOpenTasks {
           }
         }
       }
-      return { task, destination: await this.people.findLocation(task.personId), person };
+      return { task, destination: await this.people.findLocation(task.personId), person, canUpdate: can(actor, "task.update", task.municipalityId) };
     }));
     return views.sort((a, b) => a.task.id.localeCompare(b.task.id));
   }

@@ -38,6 +38,7 @@ import { ListMunicipalitiesUseCase } from "../application/use-cases/list-municip
 import { ListOpenTasksUseCase } from "../application/use-cases/list-open-tasks.js";
 import { ListUsersUseCase } from "../application/use-cases/list-users.js";
 import { PlanTaskRouteUseCase } from "../application/use-cases/plan-task-route.js";
+import { SetTaskProgressUseCase } from "../application/use-cases/set-task-progress.js";
 import { RerouteOpenTasksUseCase } from "../application/use-cases/reroute-open-tasks.js";
 import { SearchAreasUseCase } from "../application/use-cases/search-areas.js";
 import { RunSignalsUseCase } from "../application/use-cases/run-signals.js";
@@ -107,6 +108,7 @@ export const buildContainer = (config: Config) => {
     getAlertPerson: new GetAlertPersonUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
     setContactStatus: new SetContactStatusUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
     crew: {
+      setTaskProgress: new SetTaskProgressUseCase({ tasks, alerts, clock: eventClock }),
       planTaskRoute,
       rerouteOpenTasks: new RerouteOpenTasksUseCase(crewTasks, signals, planTaskRoute),
       listOpenTasks: new ListOpenTasksUseCase(crewTasks, people, { alerts, register, audit, clock: eventClock, newId }),

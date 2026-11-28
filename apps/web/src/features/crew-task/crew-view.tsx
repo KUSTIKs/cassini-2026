@@ -7,7 +7,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { when } from "@/features/alert/labels";
-import { routeTaskAction, recheckRoutesAction } from "./actions";
+import { routeTaskAction, recheckRoutesAction, setTaskProgressAction } from "./actions";
 import { CrewMap } from "./crew-map";
 import styles from "./crew.module.css";
 
@@ -36,6 +36,8 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [completionNote, setCompletionNote] = useState("");
+  useEffect(() => setCompletionNote(""), [selectedId]);
 
   useEffect(() => {
     setTasks(initialTasks);
@@ -53,6 +55,21 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
       const res = await routeTaskAction(selected.task.id);
       if (!res.ok) return setError(res.error.message);
       setTasks((ts) => ts.map((t) => (t.task.id === res.data.id ? { ...t, task: res.data } : t)));
+      router.refresh();
+    });
+  };
+
+  const progress = (state: "en_route" | "done") => {
+    if (!selected) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await setTaskProgressAction(selected.task.id, state, state === "done" ? completionNote : undefined);
+      if (!res.ok) return setError(res.error.message);
+      if (res.data.state === "done") {
+        setTasks((ts) => ts.filter((t) => t.task.id !== res.data.id));
+        setSelectedId(tasks.find((t) => t.task.id !== res.data.id)?.task.id ?? null);
+        setBanner("Task completed. The result is saved for the municipality.");
+      } else setTasks((ts) => ts.map((t) => t.task.id === res.data.id ? { ...t, task: { ...t.task, state: "en_route" } } : t));
       router.refresh();
     });
   };
@@ -149,7 +166,19 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
               <Button variant="primary" className={styles.routeBtn} onClick={routeSelected} pending={pending}>
                 {route ? "Update road route" : "Plan road route"}
               </Button>
-              {error && <p className={styles.error}>{error}</p>}
+              {selected.canUpdate && <section className={styles.progress} aria-label="Task progress">
+                <h3>Task progress</h3>
+                {selected.task.state === "assigned" && <Button onClick={() => progress("en_route")} disabled={pending}>Mark en route</Button>}
+                <form onSubmit={(event) => { event.preventDefault(); progress("done"); }}>
+                  <label>Completion note
+                    <textarea required maxLength={500} rows={3} value={completionNote}
+                      onChange={(event) => setCompletionNote(event.target.value)}
+                      placeholder="What was delivered or arranged?" disabled={pending} />
+                  </label>
+                  <Button type="submit" pending={pending} disabled={!completionNote.trim()}>Complete task</Button>
+                </form>
+              </section>}
+              {error && <p role="alert" className={styles.error}>{error}</p>}
 
               {route && (
                 <>

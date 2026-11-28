@@ -22,6 +22,7 @@ import { ListAlertsUseCase } from "../../../../application/use-cases/list-alerts
 import { ListMunicipalitiesUseCase } from "../../../../application/use-cases/list-municipalities.js";
 import { ListOpenTasksUseCase } from "../../../../application/use-cases/list-open-tasks.js";
 import { ListUsersUseCase } from "../../../../application/use-cases/list-users.js";
+import { SetTaskProgressUseCase } from "../../../../application/use-cases/set-task-progress.js";
 import { PlanTaskRouteUseCase } from "../../../../application/use-cases/plan-task-route.js";
 import { RerouteOpenTasksUseCase } from "../../../../application/use-cases/reroute-open-tasks.js";
 import { RunSignalsUseCase } from "../../../../application/use-cases/run-signals.js";
@@ -107,6 +108,7 @@ const build = () => {
     getAlertPerson: new GetAlertPersonUseCase({ ...repos, ...flow3, alerts, clock, newId }),
     setContactStatus: new SetContactStatusUseCase({ ...repos, ...flow3, alerts, clock, newId }),
     crew: {
+      setTaskProgress: new SetTaskProgressUseCase({ ...flow3, alerts, clock }),
       planTaskRoute,
       rerouteOpenTasks: new RerouteOpenTasksUseCase(tasks, signals, planTaskRoute),
       listOpenTasks: new ListOpenTasksUseCase(tasks, people),
@@ -208,4 +210,13 @@ describe("crew routing HTTP adapter", { timeout: 30_000 }, () => {
     const subs = await call(`/crew/substations?${new URLSearchParams({ now: REPLAY.crewsDispatched.toISOString(), municipalityId: KRNOV_ID })}`);
     expect(subs.status).toBe(403);
   });
+  it("validates task progress requests and requires a session", async () => {
+    const { app, call } = await signedInApp();
+    const id = "00000000-0000-4000-8000-000000000099";
+    expect((await app.request(`/tasks/${id}/progress`, post({ state: "en_route" }))).status).toBe(401);
+    expect((await call("/tasks/not-a-uuid/progress", post({ state: "en_route" }))).status).toBe(400);
+    expect((await call(`/tasks/${id}/progress`, post({ state: "reopen" }))).status).toBe(400);
+    expect((await call(`/tasks/${id}/progress`, post({ state: "en_route" }))).status).toBe(404);
+  });
+
 });

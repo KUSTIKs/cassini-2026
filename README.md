@@ -37,7 +37,7 @@ the demo time. **15 Sep · Satellite map** adds the observed flood extent alongs
 
 Rewinding requires confirmation and clears demo events for everyone; setup and the fictional register remain.
 The clock persists across API restarts. Other open tabs need refreshing. Disable replay for real data.
-Crew tasks and routing are available from the sidebar; crew assignment, completion controls and the grid view remain follow-up work.
+Crew tasks and routing are available from the sidebar; crew assignment and the grid view remain follow-up work.
 
 ## Mayor tasks and crew routing
 
@@ -48,7 +48,7 @@ The crew view uses the same sidebar, visual styles and replay slider as the rest
 time controls its map and route calculations. After advancing to the satellite observation, use **Recheck routes**
 to update existing routes; routes using older hazard information show a review notice.
 
-After pulling, run `pnpm db:migrate` for the route storage table. To run the database integration regression,
+After pulling, run `pnpm db:migrate` for task/route storage and completion fields. To run the database integration regression,
 set `TEST_DATABASE_URL` to a migrated test database and run
 `pnpm --filter @firstreach/api exec vitest run src/adapters/out/postgres/crew-tasks.integration.test.ts`.
 Its writes run in a transaction and roll back.
@@ -69,3 +69,12 @@ original polygons. If the service is unavailable or no verified dry road approac
 Old schematic routes are hidden on the map. **Plan road route** replaces one, or **Recheck routes** replaces all
 previously routed schematic tasks. A flooded destination gets a dry driving endpoint when one is reachable;
 the final access distance is shown separately. Road data is current OSM, not a reconstruction of 2024 roads.
+
+## Completing crew tasks
+
+Use **Mark en route** when a crew starts, then enter a completion note and choose **Complete task**.
+The result records who completed it and the shared demo time. Completed jobs leave the crew queue and
+the incident's open-task count decreases. The mayor's list and person panel retain the completed result.
+Call outcomes remain their own history; completing a delivery does not rewrite what was said on the call.
+Task updates require an authorized officer or regional admin and an active alert. Completion is terminal;
+retrying the same update is safe, and competing updates cannot reopen a completed job.

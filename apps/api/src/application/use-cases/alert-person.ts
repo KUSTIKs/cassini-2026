@@ -2,7 +2,7 @@ import { canViewPersonDetails, type User } from "../../domain/access.js";
 import type { Alert } from "../../domain/alert.js";
 import { decideContact } from "../../domain/contact.js";
 import { openOrUpdateTask } from "../../domain/task.js";
-import { summarizeContact } from "../alert-people.js";
+import { currentTaskByPerson, summarizeContact } from "../alert-people.js";
 import { ForbiddenError, NotFoundError } from "../errors.js";
 import type { AlertPersonDetail, GetAlertPerson, SetContactStatus } from "../ports/in/alerts.js";
 import type { AlertRepository } from "../ports/out/alert-repository.js";
@@ -42,7 +42,7 @@ export class GetAlertPersonUseCase implements GetAlertPerson {
     const [[record], contacts, task] = await Promise.all([
       this.deps.register.getPeople(alert.municipalityId, [personId]),
       this.deps.contacts.listByAlert(alertId),
-      this.deps.tasks.findOpen(alertId, personId),
+      this.deps.tasks.listByAlert(alertId).then((tasks) => currentTaskByPerson(tasks).get(personId) ?? null),
     ]);
     if (!record) throw new NotFoundError("Person", personId);
     await this.deps.audit.append({ id: this.deps.newId(), at: await this.deps.clock(), userId: actor.id, action: "view_person", alertId, personId });

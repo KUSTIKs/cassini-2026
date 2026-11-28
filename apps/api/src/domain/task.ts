@@ -14,6 +14,9 @@ export type Task = {
   readonly state: "open" | "en_route" | "done";
   readonly createdAt: Date;
   readonly updatedAt: Date;
+  readonly completionNote?: string | null;
+  readonly completedAt?: Date | null;
+  readonly completedBy?: string | null;
 };
 
 export const openOrUpdateTask = (

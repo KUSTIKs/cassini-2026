@@ -44,10 +44,16 @@ export const PersonPanel = ({ alertId, person, municipalityName, closeHref }: Pr
       <StatusForm alertId={alertId} personId={person.personId} current={person.contact.state} attempts={person.contact.attempts} />
 
       {person.task && (
-        <p className={styles.task}>
-          <Link href={`/crew?task=${person.task.id}`}>Open crew task</Link> · Fire service task {person.task.state === "open" ? "open" : person.task.state === "en_route" ? "en route" : "done"}:{" "}
-          {person.task.bring.map((b) => BRING_LABEL[b]).join(", ")}
-        </p>
+        <section className={styles.task} aria-label="Fire service task">
+          {person.task.state === "done" ? <>
+            <strong>Fire service task completed</strong>
+            {person.task.completionNote && <p>{person.task.completionNote}</p>}
+            {person.task.completedAt && <p>{when(person.task.completedAt)}</p>}
+          </> : <>
+            <Link href={`/crew?task=${person.task.id}`}>Open crew task</Link> · Fire service task {person.task.state === "en_route" ? "en route" : "open"}:{" "}
+            {person.task.bring.map((b) => BRING_LABEL[b]).join(", ")}
+          </>}
+        </section>
       )}
 
       {person.history.length > 0 && (

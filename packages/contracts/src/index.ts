@@ -252,6 +252,8 @@ export const TaskSummary = z.object({
   bring: z.array(Bring),
   state: z.enum(["open", "en_route", "done"]),
   createdAt: z.iso.datetime(),
+  completionNote: z.string().nullable(),
+  completedAt: z.iso.datetime().nullable(),
 });
 export type TaskSummary = z.infer<typeof TaskSummary>;
 
@@ -442,7 +444,7 @@ export type RerouteOpenTasksResponse = z.infer<typeof RerouteOpenTasksResponse>;
 
 /** GET /tasks/open?crewId= */
 export const OpenTasksResponse = z.object({
-  tasks: z.array(z.object({ task: Task, destination: LonLat.nullable(), person: z.object({ fullName: z.string(), address: z.string(), phone: z.string() }).nullable() })),
+  tasks: z.array(z.object({ task: Task, destination: LonLat.nullable(), person: z.object({ fullName: z.string(), address: z.string(), phone: z.string() }).nullable(), canUpdate: z.boolean() })),
 });
 export type OpenTasksResponse = z.infer<typeof OpenTasksResponse>;
 
@@ -498,3 +500,9 @@ export const IncidentSummary = z.object({
 export type IncidentSummary = z.infer<typeof IncidentSummary>;
 export const IncidentList = z.object({ items: z.array(IncidentSummary) });
 export type IncidentList = z.infer<typeof IncidentList>;
+
+
+export const SetTaskProgressRequest = z.object({ state: z.enum(["en_route", "done"]), note: z.string().max(500).optional() });
+export const TaskProgressResponse = z.object({
+  id: z.string(), state: z.enum(["open", "en_route", "done"]), completionNote: z.string().nullable(), completedAt: z.iso.datetime().nullable(),
+});

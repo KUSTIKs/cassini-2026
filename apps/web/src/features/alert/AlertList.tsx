@@ -25,7 +25,7 @@ const Row = ({ person, selected, href }: { person: AlertPerson; selected: boolea
       </span>
       <span className={styles.status} data-state={person.contact.state}>
         {STATE_LABEL[person.contact.state]}
-        {person.task && <span className={styles.task}>{person.task.bring.map((b) => BRING_LABEL[b]).join(", ")}</span>}
+        {person.task && <span className={styles.task}>{person.task.state === "done" ? "Task completed" : person.task.state === "en_route" ? "Crew en route" : person.task.bring.map((b) => BRING_LABEL[b]).join(", ")}</span>}
       </span>
     </>
   );
