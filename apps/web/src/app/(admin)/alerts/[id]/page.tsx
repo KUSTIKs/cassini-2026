@@ -77,9 +77,6 @@ const AlertPage = async ({ params, searchParams }: Props) => {
           <div data-print="hide">
             <AlertCounters counters={alert.counters} filter={filter} hrefFor={(f) => query({ filter: f })} />
           </div>
-          {alert.sealed && (
-            <Notice tone="info">Names and phone numbers are visible only to {alert.municipalityName}&apos;s officers while the alert is active.</Notice>
-          )}
           <AlertList
             people={people}
             selectedId={person?.ok ? person.data.personId : null}
