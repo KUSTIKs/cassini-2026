@@ -12,7 +12,7 @@ import { FixtureRoutingGateway } from "../../adapters/out/routing/fixture-routin
 import type { User } from "../../domain/access.js";
 import type { HazardSignal } from "../../domain/hazard-signal.js";
 import { ForbiddenError } from "../errors.js";
-import { StartInHazardError, TaskClosedError, TaskNotFoundError } from "../../domain/task.js";
+import { StartInHazardError, TaskClosedError, TaskNotFoundError } from "../../domain/routing-task.js";
 import { PlanTaskRouteUseCase } from "./plan-task-route.js";
 
 // The real efas and gfm plugins on data/flood/, as POST /signals/run would store them.

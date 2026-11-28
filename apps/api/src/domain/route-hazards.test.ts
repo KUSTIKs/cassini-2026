@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Area } from "./geo.js";
 import type { HazardSignal } from "./hazard-signal.js";
 import { combinedArea, rerouteReason, selectRouteHazards } from "./route-hazards.js";
-import type { TaskRoute } from "./task.js";
+import type { TaskRoute } from "./routing-task.js";
 
 const square = (x: number, y: number, d = 0.01): Area => ({
   type: "MultiPolygon",

@@ -1,7 +1,7 @@
 import type { PersonLocationRepository } from "../../../application/ports/out/person-location-repository.js";
-import type { TaskRepository } from "../../../application/ports/out/task-repository.js";
+import type { TaskRepository } from "../../../application/ports/out/routing-task-repository.js";
 import type { LonLat } from "../../../domain/geo.js";
-import { isOpen, type Task } from "../../../domain/task.js";
+import { isOpen, type Task } from "../../../domain/routing-task.js";
 
 /** DRIVEN ADAPTERS for crew routing in tests and the replay demo (no database). Copies on read and write. */
 export class InMemoryTaskRepository implements TaskRepository {

@@ -4,5 +4,5 @@ export const CREW_REPLAY_STOPS = [
   { now: "2024-09-15T12:00:00.000Z", label: "15 Sep", detail: "Satellite map" },
 ] as const;
 
-export const DEFAULT_CREW_ID = "crew-krnov-1";
+export const DEFAULT_CREW_ID = "all";
 export const DEFAULT_REPLAY_NOW = CREW_REPLAY_STOPS[0].now;

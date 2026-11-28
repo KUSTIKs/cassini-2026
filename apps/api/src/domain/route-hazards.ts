@@ -1,6 +1,6 @@
 import type { Area, MultiPolygon } from "./geo.js";
 import { activeAt, type HazardKind, type HazardSignal } from "./hazard-signal.js";
-import type { RouteBasis, TaskRoute } from "./task.js";
+import type { RouteBasis, TaskRoute } from "./routing-task.js";
 
 /** Hazard kinds that make roads impassable. Power outages and storms don't close roads by themselves. */
 export const ROAD_BLOCKING_KINDS: readonly HazardKind[] = ["flood"];

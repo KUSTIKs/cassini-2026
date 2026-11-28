@@ -28,6 +28,7 @@ export type Config = {
   sessionSecret: string;
   /** Lets anyone sign in as any user, without credentials. For the hackathon demo only. */
   demoSignIn: boolean;
+  demoReplay: boolean;
   /** Repo-level data/ folder (OSM snapshots, flood zones, satellite extents). */
   dataDir: string;
   /** Enabled signal plugins, by id (composition/signals.ts). */
@@ -56,6 +57,7 @@ export const loadConfig = (): Config => {
   if (sessionSecret.length < 16) throw new Error("SESSION_SECRET must be set to at least 16 characters");
   const dataDir = findDataDir();
   return {
+    demoReplay: (process.env.DEMO_REPLAY ?? (production ? "false" : "true")) === "true",
     dataDir,
     signals: (process.env.SIGNALS ?? "efas,gfm").split(",").map((s) => s.trim()).filter(Boolean),
     databaseUrl,

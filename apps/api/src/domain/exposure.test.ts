@@ -69,4 +69,13 @@ describe("exposure engine", () => {
     }).people;
     expect(p).toMatchObject({ homeInZone: true, reason: "ventilator · ~3 h battery · lives alone · bedridden · ground floor · home in flood zone" });
   });
+  it("uses up backup after the modeled outage instead of restarting the battery on every tick", () => {
+    const run = (at: string) => evaluateExposure({
+      signals: [forecast()], substations: [inZone], people: [person("a", { backupHours: 4 })], now: new Date(at),
+    }).people[0]!;
+    expect(run("2024-09-14T01:00:00Z")).toMatchObject({ hoursUntilOutage: 0, hoursLeft: 3 });
+    expect(run("2024-09-14T04:00:00Z").hoursLeft).toBe(0);
+    expect(run("2024-09-16T12:00:00Z").hoursLeft).toBe(0);
+  });
+
 });

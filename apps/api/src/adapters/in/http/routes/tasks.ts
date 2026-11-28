@@ -19,7 +19,7 @@ import type { PlanTaskRoute } from "../../../../application/ports/in/plan-task-r
 import type { RerouteOpenTasks } from "../../../../application/ports/in/reroute-open-tasks.js";
 import type { CrewSubstation } from "../../../../domain/crew-substations.js";
 import type { RouteHazardSelection } from "../../../../domain/route-hazards.js";
-import type { Task } from "../../../../domain/task.js";
+import type { Task } from "../../../../domain/routing-task.js";
 import type { AppEnv } from "../auth.js";
 import { BadRequestError, handleError } from "../errors.js";
 import { parseWith } from "../validate.js";
@@ -42,7 +42,7 @@ export const taskRoutes = (deps: CrewRoutingDeps) =>
     .get("/tasks/open", async (c) => {
       const crewId = c.req.query("crewId");
       const views = await deps.listOpenTasks.execute(c.get("actor"), crewId ? { crewId } : {});
-      return c.json(OpenTasksResponse.parse({ tasks: views.map((v) => ({ task: toTaskDto(v.task), destination: v.destination })) }));
+      return c.json(OpenTasksResponse.parse({ tasks: views.map((v) => ({ task: toTaskDto(v.task), destination: v.destination, person: v.person })) }));
     })
     .post("/tasks/reroute", async (c) => {
       const { now, municipalityId } = parseWith(RerouteOpenTasksRequest, await readJson(c));

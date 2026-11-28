@@ -1,5 +1,5 @@
 import type { User } from "../../../domain/access.js";
-import type { RouteBasis } from "../../../domain/task.js";
+import type { RouteBasis } from "../../../domain/routing-task.js";
 
 export type RerouteOpenTasksResult = {
   basis: RouteBasis;

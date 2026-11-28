@@ -1,13 +1,13 @@
 import type { User } from "../../domain/access.js";
 import type { LonLat } from "../../domain/geo.js";
 import { combinedArea, selectRouteHazards } from "../../domain/route-hazards.js";
-import { isOpen, PersonLocationMissingError, TaskClosedError, TaskNotFoundError, type Task } from "../../domain/task.js";
+import { isOpen, PersonLocationMissingError, TaskClosedError, TaskNotFoundError, type Task } from "../../domain/routing-task.js";
 import { authorize } from "../authorize.js";
 import type { PlanTaskRoute, PlanTaskRouteInput } from "../ports/in/plan-task-route.js";
 import type { SignalRepository } from "../ports/out/signal-repository.js";
 import type { PersonLocationRepository } from "../ports/out/person-location-repository.js";
 import type { RoutingGateway } from "../ports/out/routing-gateway.js";
-import type { TaskRepository } from "../ports/out/task-repository.js";
+import type { TaskRepository } from "../ports/out/routing-task-repository.js";
 
 /**
  * Flow 4: route a crew to a task's person around the best-known flood area

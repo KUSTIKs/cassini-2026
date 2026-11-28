@@ -1,8 +1,11 @@
+import { ReplayUseCase } from "./replay.js";
+import type { ReplayStore } from "../ports/out/replay-store.js";
+import { REPLAY_START } from "../../domain/replay.js";
 import { readFileSync } from "node:fs";
 import { parse } from "csv-parse/sync";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  InMemoryAlertRepository, InMemoryMunicipalityRepository, InMemoryRegisterRepository, InMemorySignalRepository,
+  InMemoryAlertRepository, InMemoryAuditRepository, InMemoryContactRepository, InMemoryMunicipalityRepository, InMemoryTaskRepository, InMemoryRegisterRepository, InMemorySignalRepository,
   InMemorySubstationRepository, InMemoryUserRepository,
 } from "../../adapters/out/memory/repositories.js";
 import { parseOverpassSubstations } from "../../adapters/out/osm/overpass-substation-gateway.js";
@@ -13,6 +16,7 @@ import { officerGrant, type User } from "../../domain/access.js";
 import type { Area } from "../../domain/geo.js";
 import type { RawRegisterRow } from "../../domain/register-row.js";
 import { CreateMunicipalityUseCase } from "./create-municipality.js";
+import { GetAlertPersonUseCase, SetContactStatusUseCase } from "./alert-person.js";
 import { GetAlertUseCase } from "./get-alert.js";
 import { ImportRegisterUseCase } from "./import-register.js";
 import { ImportSubstationsUseCase } from "./import-substations.js";
@@ -45,7 +49,11 @@ describe("Flow 2 on the Krnov 2024 data", () => {
     createGfmSource({ files: [data("flood/opava-gfm-2024-09-15.geojson")] }),
   ];
   const run = new RunSignalsUseCase({ ...repos, sources, signals, alerts, newId });
-  const getAlert = new GetAlertUseCase({ ...repos, alerts, signals });
+  const flow3 = { contacts: new InMemoryContactRepository(), tasks: new InMemoryTaskRepository(), audit: new InMemoryAuditRepository() };
+  const realClock = () => new Date("2024-09-12T12:30:00Z");
+  const getAlert = new GetAlertUseCase({ ...repos, ...flow3, alerts, signals, clock: realClock, newId });
+  const getPerson = new GetAlertPersonUseCase({ ...repos, ...flow3, alerts, clock: realClock, newId });
+  const setStatus = new SetContactStatusUseCase({ ...repos, ...flow3, alerts, clock: realClock, newId });
   let krnovId = "";
   let officer: User;
 
@@ -95,6 +103,23 @@ describe("Flow 2 on the Krnov 2024 data", () => {
     await expect(getAlert.execute(otherTown, alert.id)).rejects.toThrow();
   });
 
+  it("lets the officer work the list: opening a person is logged, 'needs help' opens a task", async () => {
+    const alert = (await alerts.findActive(krnovId))!;
+    const first = alert.people[0]!.personId;
+    const opened = await getPerson.execute(officer, { alertId: alert.id, personId: first });
+    expect(opened.details.fullName).toBeTruthy();
+    expect(flow3.audit.items.some((e) => e.action === "view_person" && e.personId === first && e.userId === officer.id)).toBe(true);
+
+    const result = await setStatus.execute(officer, { alertId: alert.id, personId: first, state: "needs_help", bring: ["oxygen"] });
+    expect(result.task).toMatchObject({ reason: "needs_help", bring: ["oxygen"], state: "open" });
+    const view = await getAlert.execute(officer, alert.id);
+    expect(view.counters).toMatchObject({ total: alert.people.length, needs_help: 1 });
+    expect(view.people.find((p) => p.personId === first)?.task?.id).toBe(result.task!.id);
+
+    await expect(getPerson.execute(grid, { alertId: alert.id, personId: first })).rejects.toThrow();
+    await expect(setStatus.execute(admin, { alertId: alert.id, personId: first, state: "reached_ok" })).rejects.toThrow();
+  });
+
   it("adds the Sentinel-1 observation on 15 Sept to the same alert", async () => {
     const before = (await alerts.findActive(krnovId))!;
     const report = await run.execute(admin, { at: new Date("2024-09-15T08:00:00Z") });
@@ -103,4 +128,54 @@ describe("Flow 2 on the Krnov 2024 data", () => {
     expect(after.id).toBe(before.id);
     expect(after.people.length).toBeGreaterThanOrEqual(before.people.length);
   });
+  it("replays the timeline, preserves calls going forward, and reseals names on confirmed rewind", async () => {
+    let at: Date | null = null;
+    const store: ReplayStore = {
+      time: async () => at,
+      exclusive: async (work) => work({
+        at, alerts, signals,
+        reset: async () => {
+          alerts.items.clear(); signals.items.clear();
+          flow3.contacts.items.splice(0); flow3.tasks.items.clear(); flow3.audit.items.splice(0);
+        },
+        setTime: async (next) => { at = next; },
+      }),
+    };
+    const replay = new ReplayUseCase({ ...repos, sources, newId, replay: store });
+    const seek = (iso: string, reset = false) => replay.seek(officer, { at: new Date(iso), reset });
+    await expect(replay.seek(grid, { at: REPLAY_START, reset: true })).rejects.toThrow();
+    await expect(seek("2024-09-17T00:00:00Z")).rejects.toThrow();
+    await seek(REPLAY_START.toISOString(), true);
+    expect(await alerts.findActive(krnovId)).toBeNull();
+    expect((await repos.register.stats(krnovId)).total).toBe(30);
+
+    await seek("2024-09-12T05:00:00Z");
+    expect(await alerts.findActive(krnovId)).toBeNull();
+    await seek("2024-09-12T06:00:00Z");
+    const opened = (await alerts.findActive(krnovId))!;
+    const first = opened.people[0]!.personId;
+    const demoStatus = new SetContactStatusUseCase({ ...repos, ...flow3, alerts, newId, clock: async () => (await store.time())! });
+    await demoStatus.execute(officer, { alertId: opened.id, personId: first, state: "needs_help", bring: ["oxygen"] });
+    expect(flow3.contacts.items[0]!.at).toEqual(new Date("2024-09-12T06:00:00Z"));
+    await seek("2024-09-13T12:00:00Z");
+    const later = (await alerts.findActive(krnovId))!;
+    expect(later.id).toBe(opened.id);
+    expect(later.people[0]!.hoursLeft).toBeLessThan(opened.people[0]!.hoursLeft);
+    expect((await getAlert.execute(officer, later.id)).counters.needs_help).toBe(1);
+    expect(flow3.tasks.items.size).toBe(1);
+    await seek("2024-09-15T08:00:00Z");
+    expect((await getAlert.execute(officer, later.id)).signals.some((s) => s.stage === "observed")).toBe(true);
+    await expect(seek(REPLAY_START.toISOString())).rejects.toThrow("Confirm reset");
+    expect((await alerts.findActive(krnovId))!.id).toBe(opened.id);
+    await seek(REPLAY_START.toISOString(), true);
+    expect(await alerts.get(opened.id)).toBeNull();
+    expect(flow3.contacts.items).toHaveLength(0);
+    expect(flow3.tasks.items.size).toBe(0);
+    expect(flow3.audit.items).toHaveLength(0);
+    expect(signals.items.size).toBe(0);
+    await seek("2024-09-12T06:00:00Z");
+    expect((await alerts.findActive(krnovId))!.id).not.toBe(opened.id);
+    expect((await repos.users.get(officer.id))!.grants).toEqual(officer.grants);
+  });
+
 });

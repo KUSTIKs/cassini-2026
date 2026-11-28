@@ -1,7 +1,7 @@
 import * as turf from "@turf/turf";
 import type { RouteRequest, RouteResult, RoutingGateway } from "../../../application/ports/out/routing-gateway.js";
 import type { LineString, LonLat, MultiPolygon } from "../../../domain/geo.js";
-import { RouteNotFoundError, StartInHazardError } from "../../../domain/task.js";
+import { RouteNotFoundError, StartInHazardError } from "../../../domain/routing-task.js";
 import { findLastDryPoint } from "./last-dry-point.js";
 
 export type FixtureRoutingOptions = { cellM: number; padM: number; speedKmh: number };

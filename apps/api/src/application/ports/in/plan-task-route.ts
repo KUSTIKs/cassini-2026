@@ -1,6 +1,6 @@
 import type { User } from "../../../domain/access.js";
 import type { LonLat } from "../../../domain/geo.js";
-import type { Task } from "../../../domain/task.js";
+import type { Task } from "../../../domain/routing-task.js";
 
 export type PlanTaskRouteInput = {
   taskId: string;

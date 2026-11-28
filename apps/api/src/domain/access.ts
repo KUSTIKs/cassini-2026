@@ -33,6 +33,7 @@ export type Permission =
   | "municipality.view"
   | "municipality.setup" // area, substations
   | "register.upload"
+  | "replay.control"
   | "signals.run"; // poll the signal sources now (demo: the replay clock)
 
 const grantAllows = (grant: RoleGrant, permission: Permission, municipalityId?: string): boolean => {
@@ -42,7 +43,7 @@ const grantAllows = (grant: RoleGrant, permission: Permission, municipalityId?: 
     case "grid_operator":
       return permission === "municipality.view" || permission === "register.upload";
     case "municipality_officer":
-      return permission === "municipality.view" && municipalityId === grant.municipalityId;
+      return permission === "replay.control" || (permission === "municipality.view" && municipalityId === grant.municipalityId);
   }
 };
 

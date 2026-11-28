@@ -4,7 +4,7 @@ import { authorize } from "../authorize.js";
 import type { PlanTaskRoute } from "../ports/in/plan-task-route.js";
 import type { RerouteOpenTasks, RerouteOpenTasksResult } from "../ports/in/reroute-open-tasks.js";
 import type { SignalRepository } from "../ports/out/signal-repository.js";
-import type { TaskRepository } from "../ports/out/task-repository.js";
+import type { TaskRepository } from "../ports/out/routing-task-repository.js";
 
 /**
  * Flow 5 step 3: re-route every open task whose route no longer matches the hazard picture

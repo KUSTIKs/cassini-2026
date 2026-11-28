@@ -1,0 +1,31 @@
+.intro { padding: 24px 24px 16px; }
+.intro h1 { font-size: var(--fs-xl); font-weight: var(--fw-semibold); }
+.intro p { margin-top: 5px; color: var(--text-muted); }
+.pad { padding: 0 24px 24px; }
+.totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0 24px 24px; }
+.totals div { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; }
+.totals dt { font-size: var(--fs-sm); color: var(--text-muted); }
+.totals dd { margin: 3px 0 0; font-size: var(--fs-xl); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.list { list-style: none; padding: 0 24px 24px; margin: 0; display: grid; gap: 12px; }
+.row { display: block; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.row:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.title, .facts, .progress, .footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; }
+.title { gap: 8px; }
+.title > svg { color: var(--danger); }
+.title h2 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.active { margin-left: auto; color: var(--danger); font-size: var(--fs-xs); }
+.muted, .footer { color: var(--text-muted); font-size: var(--fs-sm); }
+.muted { margin: 4px 0 12px; }
+.time { font-variant-numeric: tabular-nums; }
+.time[data-urgency="critical"] { color: var(--danger); }
+.time[data-urgency="soon"] { color: var(--warning); }
+.progress { margin-top: 10px; color: var(--text-muted); font-size: var(--fs-sm); }
+.footer { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 12px; justify-content: space-between; }
+.open { display: inline-flex; align-items: center; color: var(--accent); font-weight: var(--fw-medium); }
+@media (max-width: 720px) {
+  .intro { padding: 16px; }
+  .totals { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 16px 16px; }
+  .list { padding: 0 16px 16px; }
+  .pad { padding: 0 16px 16px; }
+  .active { width: 100%; margin-left: 24px; }
+}

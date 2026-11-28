@@ -1,5 +1,5 @@
 import type { LonLat } from "../../../domain/geo.js";
-import type { Task } from "../../../domain/task.js";
+import type { Task } from "../../../domain/routing-task.js";
 
 /**
  * Krnov, September 2024 replay data for crew routing (TECH.md §4). The hazard signals come from the real

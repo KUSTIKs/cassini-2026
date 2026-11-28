@@ -1,5 +1,5 @@
 import type { Area, BBox, Position } from "../../../domain/geo.js";
-import { bboxOf } from "../../../domain/geo.js";
+import { bboxOf, bboxesOverlap } from "../../../domain/geo.js";
 
 /** Helpers shared by signal plugins. Plugins own the translation from their data to an area. */
 
@@ -11,6 +11,6 @@ export const toMultiPolygon = (geometries: readonly Geometry[]): Area => ({
   coordinates: geometries.flatMap((g) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates)),
 });
 
-export const bboxesOverlap = (a: BBox, b: BBox) => a.west <= b.east && b.west <= a.east && a.south <= b.north && b.south <= a.north;
+export { bboxesOverlap } from "../../../domain/geo.js";
 
 export const intersectsBBox = (area: Area, bbox: BBox) => bboxesOverlap(bboxOf(area), bbox);

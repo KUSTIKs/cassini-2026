@@ -5,7 +5,7 @@ import type { Db } from "./client.js";
 import { hazardSignals } from "./schema.js";
 
 export class PostgresSignalRepository implements SignalRepository {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly db: Pick<Db, "select" | "insert">) {}
 
   async upsert(signals: readonly HazardSignal[]) {
     if (signals.length === 0) return;

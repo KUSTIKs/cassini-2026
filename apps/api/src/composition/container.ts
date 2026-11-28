@@ -1,10 +1,12 @@
+import { PostgresReplayStore } from "../adapters/out/postgres/replay-store.js";
+import { ReplayUseCase } from "../application/use-cases/replay.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createHttpApp } from "../adapters/in/http/app.js";
 import { createSessionCodec } from "../adapters/in/http/session.js";
-import { InMemoryPersonLocationRepository } from "../adapters/out/memory/in-memory-routing-repositories.js";
-import { krnovPersonLocations, krnovTasks } from "../adapters/out/memory/krnov-replay.js";
-import { ReplayTaskRepository } from "../adapters/out/memory/replay-task-repository.js";
+import { PostgresPersonLocationRepository } from "../adapters/out/postgres/person-location-repository.js";
+import { PostgresRoutingTaskRepository } from "../adapters/out/postgres/routing-task-repository.js";
+
 import { FallbackSubstationGateway } from "../adapters/out/osm/fallback-substation-gateway.js";
 import { NominatimAreaGateway } from "../adapters/out/osm/nominatim-area-gateway.js";
 import { OverpassSubstationGateway } from "../adapters/out/osm/overpass-substation-gateway.js";
@@ -14,6 +16,7 @@ import { PostgresMunicipalityRepository } from "../adapters/out/postgres/municip
 import { PostgresRegisterRepository } from "../adapters/out/postgres/register-repository.js";
 import { PostgresSubstationRepository } from "../adapters/out/postgres/substation-repository.js";
 import { PostgresAlertRepository } from "../adapters/out/postgres/alert-repository.js";
+import { PostgresAuditRepository, PostgresContactRepository, PostgresTaskRepository } from "../adapters/out/postgres/flow3-repositories.js";
 import { PostgresSignalRepository } from "../adapters/out/postgres/signal-repository.js";
 import { PostgresUserRepository } from "../adapters/out/postgres/user-repository.js";
 import { FixtureRoutingGateway } from "../adapters/out/routing/fixture-routing-gateway.js";
@@ -21,6 +24,7 @@ import { OpenRouteServiceRoutingGateway } from "../adapters/out/routing/openrout
 import { RecordedRoutingGateway, type RecordedRoutes } from "../adapters/out/routing/recorded-routes.js";
 import type { RoutingGateway } from "../application/ports/out/routing-gateway.js";
 import { CreateMunicipalityUseCase } from "../application/use-cases/create-municipality.js";
+import { GetAlertPersonUseCase, SetContactStatusUseCase } from "../application/use-cases/alert-person.js";
 import { GetAlertUseCase } from "../application/use-cases/get-alert.js";
 import { GetCurrentUserUseCase } from "../application/use-cases/get-current-user.js";
 import { GetMunicipalitySetupUseCase } from "../application/use-cases/get-municipality-setup.js";
@@ -28,6 +32,7 @@ import { GetRouteHazardsUseCase } from "../application/use-cases/get-route-hazar
 import { ListCrewSubstationsUseCase } from "../application/use-cases/list-crew-substations.js";
 import { ImportRegisterUseCase } from "../application/use-cases/import-register.js";
 import { ImportSubstationsUseCase } from "../application/use-cases/import-substations.js";
+import { ListIncidentsUseCase } from "../application/use-cases/list-incidents.js";
 import { ListAlertsUseCase } from "../application/use-cases/list-alerts.js";
 import { ListMunicipalitiesUseCase } from "../application/use-cases/list-municipalities.js";
 import { ListOpenTasksUseCase } from "../application/use-cases/list-open-tasks.js";
@@ -54,6 +59,9 @@ export const buildContainer = (config: Config) => {
   const users = new PostgresUserRepository(db);
   const signals = new PostgresSignalRepository(db);
   const alerts = new PostgresAlertRepository(db);
+  const contacts = new PostgresContactRepository(db);
+  const tasks = new PostgresTaskRepository(db);
+  const audit = new PostgresAuditRepository(db);
   const sources = enabledSignalSources(config);
   const areas = new NominatimAreaGateway({ baseUrl: config.nominatimUrl, countryCodes: "cz" });
   const substationSource = new FallbackSubstationGateway(
@@ -65,16 +73,18 @@ export const buildContainer = (config: Config) => {
   const newId = () => randomUUID();
 
   // Crew routing (Flow 4/5): routes avoid the stored hazard signals (filled by POST /signals/run, Flow 2/5).
-  // Tasks and person locations are Krnov replay data in memory until Flow 3 stores tasks in Postgres; the
-  // tasks attach to the "Krnov" municipality once an admin has created it.
-  const tasks = new ReplayTaskRepository(municipalities, krnovTasks);
-  const people = new InMemoryPersonLocationRepository(krnovPersonLocations());
-  const planTaskRoute = new PlanTaskRouteUseCase(tasks, people, signals, createRoutingGateway(config.routing), config.crewStart);
+  // Both views now use the same mayor-created tasks and registered locations.
+  const crewTasks = new PostgresRoutingTaskRepository(db);
+  const people = new PostgresPersonLocationRepository(db);
+  const planTaskRoute = new PlanTaskRouteUseCase(crewTasks, people, signals, createRoutingGateway(config.routing), config.crewStart);
 
   // use cases
   const repos = { municipalities, substations, register };
+  const replay = new PostgresReplayStore(db);
+  const eventClock = config.demoReplay ? async () => (await replay.time()) ?? clock() : clock;
   const http = createHttpApp({
     webOrigin: config.webOrigin,
+    ...(config.demoReplay ? { replay: new ReplayUseCase({ ...repos, sources, newId, replay }) } : {}),
     clock,
     sessions: createSessionCodec({ secret: config.sessionSecret, ttlHours: 12 }),
     demoSignIn: config.demoSignIn,
@@ -92,11 +102,14 @@ export const buildContainer = (config: Config) => {
       onSourceError: (id, error) => console.warn(`Signal source "${id}" failed:`, (error as Error).message),
     }),
     listAlerts: new ListAlertsUseCase({ alerts }),
-    getAlert: new GetAlertUseCase({ ...repos, alerts, signals }),
+    listIncidents: new ListIncidentsUseCase({ municipalities, alerts, contacts, tasks }),
+    getAlert: new GetAlertUseCase({ ...repos, alerts, signals, contacts, tasks, audit, clock: eventClock, newId }),
+    getAlertPerson: new GetAlertPersonUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
+    setContactStatus: new SetContactStatusUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
     crew: {
       planTaskRoute,
-      rerouteOpenTasks: new RerouteOpenTasksUseCase(tasks, signals, planTaskRoute),
-      listOpenTasks: new ListOpenTasksUseCase(tasks, people),
+      rerouteOpenTasks: new RerouteOpenTasksUseCase(crewTasks, signals, planTaskRoute),
+      listOpenTasks: new ListOpenTasksUseCase(crewTasks, people, { alerts, register, audit, clock: eventClock, newId }),
       getRouteHazards: new GetRouteHazardsUseCase(signals),
       listCrewSubstations: new ListCrewSubstationsUseCase(substations, signals),
     },

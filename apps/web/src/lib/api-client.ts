@@ -1,8 +1,6 @@
 import "server-only";
 import {
-  ApiError, AreaCandidateList, CrewSubstationsResponse, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, OpenTasksResponse,
-  RegisterImportResult, RerouteOpenTasksResponse, RouteHazardsResponse, Session, SubstationImportResult, TaskResponse,
-  UserList, type CreateMunicipalityRequest, type LonLat,
+  IncidentList, ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
 } from "@firstreach/contracts";
 import type { z } from "zod";
 import { readSessionToken } from "./session";
@@ -47,6 +45,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 });
 
 export const api = {
+  replay: () => request("/replay", {}, ReplayState),
+  seekReplay: (at: string, reset: boolean) => request("/replay/seek", json("POST", { at, reset }), ReplayState),
   me: () => request("/me", {}, Me),
   demoUsers: () => request("/auth/demo-users", {}, UserList),
   demoSignIn: (userId: string) => request("/auth/demo-sign-in", json("POST", { userId }), Session),
@@ -63,8 +63,17 @@ export const api = {
       { method: "PUT", headers: { "Content-Type": "text/csv" }, body: csv },
       RegisterImportResult,
     ),
+  runSignals: (at: string) => request("/signals/run", json("POST", { at }), SignalRunReport),
+  listIncidents: () => request("/incidents", {}, IncidentList),
+  listAlerts: (municipalityId: string) => request(`/municipalities/${encodeURIComponent(municipalityId)}/alerts`, {}, AlertSummaryList),
+  getAlert: (id: string) => request(`/alerts/${encodeURIComponent(id)}`, {}, AlertDetail),
+  /** Logged by the API: every call is an access to a named person. */
+  getAlertPerson: (alertId: string, personId: string) =>
+    request(`/alerts/${encodeURIComponent(alertId)}/people/${encodeURIComponent(personId)}`, {}, AlertPersonDetail),
+  setContactStatus: (alertId: string, personId: string, body: SetContactStatusRequest) =>
+    request(`/alerts/${encodeURIComponent(alertId)}/people/${encodeURIComponent(personId)}/status`, json("POST", body), ContactUpdateResult),
   // crew routing (Flow 4, reroute in Flow 5)
-  openTasks: (crewId: string) => request(`/tasks/open?${new URLSearchParams({ crewId })}`, {}, OpenTasksResponse),
+  openTasks: (crewId?: string) => request(crewId ? `/tasks/open?${new URLSearchParams({ crewId })}` : "/tasks/open", {}, OpenTasksResponse),
   routeHazards: (now: string, municipalityId: string) =>
     request(`/route-hazards?${new URLSearchParams({ now, municipalityId })}`, {}, RouteHazardsResponse),
   crewSubstations: (now: string, municipalityId: string) =>

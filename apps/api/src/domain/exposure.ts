@@ -33,7 +33,7 @@ export type ExposedPerson = {
   readonly device: Device;
   readonly backupHours: number;
   readonly hoursUntilOutage: number;
-  /** hoursUntilOutage + backupHours: how long until their device stops. Ranked on this first. */
+  /** Time to modeled outage + battery, decreasing after arrival too; floored at zero. */
   readonly hoursLeft: number;
   readonly livesAlone: boolean;
   readonly mobility: Mobility;
@@ -79,12 +79,14 @@ export const evaluateExposure = (input: {
 }): Exposure => {
   const signals = activeAt(input.signals, input.now).filter((s) => CUTS_POWER.has(s.kind));
 
+  const outageAt = new Map<string, number>();
   const substations: ExposedSubstation[] = input.substations.flatMap((substation) => {
     const covering = signals.filter((s) => areaContains(s.area, substation.location));
     if (covering.length === 0) return [];
-    const hoursUntilOutage = Math.min(
-      ...covering.map((s) => (s.stage === "observed" || s.expectedAt === null ? 0 : hoursBetween(input.now, s.expectedAt))),
-    );
+    const deadline = Math.min(...covering.map((s) =>
+      (s.stage === "observed" || s.expectedAt === null ? s.issuedAt : s.expectedAt).getTime()));
+    outageAt.set(substation.osmRef, deadline);
+    const hoursUntilOutage = hoursBetween(input.now, new Date(deadline));
     return [{ osmRef: substation.osmRef, hoursUntilOutage: round1(hoursUntilOutage), signalIds: covering.map((s) => s.id) }];
   });
   const bySubstation = new Map(substations.map((s) => [s.osmRef, s]));
@@ -100,7 +102,7 @@ export const evaluateExposure = (input: {
         device: p.device,
         backupHours: p.backupHours,
         hoursUntilOutage: substation.hoursUntilOutage,
-        hoursLeft: round1(substation.hoursUntilOutage + p.backupHours),
+        hoursLeft: round1(Math.max(0, (outageAt.get(substation.osmRef)! - input.now.getTime()) / 3_600_000 + p.backupHours)),
         livesAlone: p.livesAlone,
         mobility: p.mobility,
         floor: p.floor,

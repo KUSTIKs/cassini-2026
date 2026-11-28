@@ -6,9 +6,9 @@ import type { ReactNode } from "react";
 import styles from "./Sidebar.module.css";
 
 /** Client island: only this needs the current path. */
-export const NavLink = ({ href, icon, children }: { href: string; icon: ReactNode; children: ReactNode }) => {
+export const NavLink = ({ href, icon, children, activePaths = [] }: { href: string; icon: ReactNode; children: ReactNode; activePaths?: string[] }) => {
   const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(`${href}/`);
+  const active = [href, ...activePaths].some((p) => pathname === p || pathname.startsWith(`${p}/`));
   return (
     <Link href={href} className={styles.link} aria-current={active ? "page" : undefined}>
       {icon}

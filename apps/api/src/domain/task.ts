@@ -1,84 +1,34 @@
-import type { LineString, LonLat } from "./geo.js";
+import type { Bring } from "./contact.js";
 
 /**
- * DOMAIN: a job for a fire crew (TECH.md data model, Flow 3 creates it, Flow 4 drives it).
- * The route lives on the task; a reroute (Flow 5) replaces it and bumps `version`.
+ * A job for the fire service, created from the mayor's list (Flow 3) and driven to by a crew (Flow 4).
+ * One open task per person per alert: a second "needs help" updates what to bring.
  */
-export type TaskState = "assigned" | "en_route" | "done";
-export type Bring = "generator" | "oxygen" | "transport";
-
-/** Which hazard information the route avoided. `observed` always wins over `forecast`. */
-export type RouteBasis = "observed" | "forecast" | "none";
-
-export type TaskRoute = {
-  basis: RouteBasis;
-  avoidedSignalIds: string[];
-  from: LonLat;
-  /** The person's location. */
-  to: LonLat;
-  /** Where the drive ends: `to`, or the last dry point when `to` is under water. */
-  endPoint: LonLat;
-  destinationInHazard: boolean;
-  /** Metres from `endPoint` to the person on foot or by boat; null when the drive reaches them. */
-  walkRemainingM: number | null;
-  line: LineString;
-  distanceM: number;
-  durationS: number;
-  provider: string;
-  computedAt: Date;
-  version: number;
-  /** Why this route replaced the previous one; null for the first route. */
-  rerouteReason: string | null;
-};
-
 export type Task = {
-  id: string;
-  /** The municipality the task belongs to: what access is checked against (domain/access.ts). */
-  municipalityId: string;
-  alertId: string;
-  personId: string;
-  crewId: string | null;
-  bring: Bring[];
-  state: TaskState;
-  route: TaskRoute | null;
+  readonly id: string;
+  readonly alertId: string;
+  readonly municipalityId: string;
+  readonly personId: string;
+  readonly reason: "needs_help" | "door_check";
+  readonly bring: readonly Bring[];
+  readonly state: "open" | "en_route" | "done";
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
 };
 
-export function isOpen(task: Task): boolean {
-  return task.state !== "done";
-}
-
-export class TaskNotFoundError extends Error {
-  override readonly name = "TaskNotFoundError";
-  constructor(readonly taskId: string) {
-    super(`Task ${taskId} not found`);
+export const openOrUpdateTask = (
+  existing: Task | null,
+  wanted: { reason: Task["reason"]; bring: readonly Bring[] },
+  ctx: { id: string; alertId: string; municipalityId: string; personId: string; now: Date },
+): Task => {
+  if (existing && existing.state !== "done") {
+    const bring = [...new Set([...existing.bring, ...wanted.bring])];
+    // "needs help" says more than "door check", so it wins once either has been asked for.
+    const reason = existing.reason === "needs_help" || wanted.reason === "needs_help" ? "needs_help" : "door_check";
+    return { ...existing, bring, reason, updatedAt: ctx.now };
   }
-}
-
-export class TaskClosedError extends Error {
-  override readonly name = "TaskClosedError";
-  constructor(readonly taskId: string) {
-    super(`Task ${taskId} is done; it cannot be routed`);
-  }
-}
-
-export class PersonLocationMissingError extends Error {
-  override readonly name = "PersonLocationMissingError";
-  constructor(readonly personId: string) {
-    super(`No location for person ${personId}`);
-  }
-}
-
-/** No drivable route exists (all ways blocked, or no road near the point). */
-export class RouteNotFoundError extends Error {
-  override readonly name = "RouteNotFoundError";
-}
-
-/** The crew's start point is itself inside the hazard area. */
-export class StartInHazardError extends Error {
-  override readonly name = "StartInHazardError";
-}
-
-/** The routing provider is down, rate-limited or misconfigured. */
-export class RoutingUnavailableError extends Error {
-  override readonly name = "RoutingUnavailableError";
-}
+  return {
+    id: ctx.id, alertId: ctx.alertId, municipalityId: ctx.municipalityId, personId: ctx.personId,
+    reason: wanted.reason, bring: [...wanted.bring], state: "open", createdAt: ctx.now, updatedAt: ctx.now,
+  };
+};

@@ -1,7 +1,7 @@
 import * as turf from "@turf/turf";
 import { describe, expect, it } from "vitest";
 import type { LonLat, MultiPolygon } from "../../../domain/geo.js";
-import { RouteNotFoundError, RoutingUnavailableError, StartInHazardError } from "../../../domain/task.js";
+import { RouteNotFoundError, RoutingUnavailableError, StartInHazardError } from "../../../domain/routing-task.js";
 import { combinedArea } from "../../../domain/route-hazards.js";
 import { KRNOV_CREW_START, krnovPersonLocations } from "../memory/krnov-replay.js";
 import { KRNOV_FORECAST_SIGNAL_ID, krnovReplaySignals } from "../signals/krnov-replay-signals.js";

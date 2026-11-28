@@ -1,3 +1,4 @@
+import { GetAlertPersonUseCase, SetContactStatusUseCase } from "../../../../application/use-cases/alert-person.js";
 import {
   ApiError,
   CrewSubstationsResponse,
@@ -16,6 +17,7 @@ import { GetRouteHazardsUseCase } from "../../../../application/use-cases/get-ro
 import { ListCrewSubstationsUseCase } from "../../../../application/use-cases/list-crew-substations.js";
 import { ImportRegisterUseCase } from "../../../../application/use-cases/import-register.js";
 import { ImportSubstationsUseCase } from "../../../../application/use-cases/import-substations.js";
+import { ListIncidentsUseCase } from "../../../../application/use-cases/list-incidents.js";
 import { ListAlertsUseCase } from "../../../../application/use-cases/list-alerts.js";
 import { ListMunicipalitiesUseCase } from "../../../../application/use-cases/list-municipalities.js";
 import { ListOpenTasksUseCase } from "../../../../application/use-cases/list-open-tasks.js";
@@ -29,6 +31,7 @@ import { createMunicipality } from "../../../../domain/municipality.js";
 import { InMemoryPersonLocationRepository } from "../../../out/memory/in-memory-routing-repositories.js";
 import { KRNOV_CREW_START, krnovPersonLocations, krnovTasks, REPLAY } from "../../../out/memory/krnov-replay.js";
 import {
+  InMemoryAuditRepository, InMemoryContactRepository, InMemoryTaskRepository,
   InMemoryAlertRepository, InMemoryMunicipalityRepository, InMemoryRegisterRepository, InMemorySignalRepository,
   InMemorySubstationRepository, InMemoryUserRepository,
 } from "../../../out/memory/repositories.js";
@@ -80,6 +83,7 @@ const build = () => {
   const people = new InMemoryPersonLocationRepository(krnovPersonLocations());
   const signals = new InMemorySignalRepository();
   const alerts = new InMemoryAlertRepository();
+  const flow3 = { tasks: new InMemoryTaskRepository(), contacts: new InMemoryContactRepository(), audit: new InMemoryAuditRepository() };
   for (const s of replaySignals) signals.items.set(s.id, s);
   const planTaskRoute = new PlanTaskRouteUseCase(tasks, people, signals, new FixtureRoutingGateway(), KRNOV_CREW_START);
   return createHttpApp({
@@ -98,7 +102,10 @@ const build = () => {
     importRegister: new ImportRegisterUseCase({ ...repos, clock, newId }),
     runSignals: new RunSignalsUseCase({ ...repos, sources: [], signals, alerts, newId }),
     listAlerts: new ListAlertsUseCase({ alerts }),
-    getAlert: new GetAlertUseCase({ ...repos, alerts, signals }),
+    listIncidents: new ListIncidentsUseCase({ ...repos, ...flow3, alerts }),
+    getAlert: new GetAlertUseCase({ ...repos, ...flow3, alerts, signals, clock, newId }),
+    getAlertPerson: new GetAlertPersonUseCase({ ...repos, ...flow3, alerts, clock, newId }),
+    setContactStatus: new SetContactStatusUseCase({ ...repos, ...flow3, alerts, clock, newId }),
     crew: {
       planTaskRoute,
       rerouteOpenTasks: new RerouteOpenTasksUseCase(tasks, signals, planTaskRoute),

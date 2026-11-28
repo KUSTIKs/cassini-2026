@@ -207,12 +207,20 @@ A timeline slider at the top of the app drives the **simulated clock**, and each
 | Simulated time | What fires | Flow |
 |---|---|---|
 | 11 Sept | Normal day: counts only, no names | 1 |
-| **12 Sept 00:00** | EFAS formal notification, Opava, 60 h | 2 |
+| **12 Sept 08:00 CEST** | EFAS formal notification, Opava, 60 h | 2 |
 | 12 Sept | Mayor works the list; 3 people set to `needs_help` | 3 |
 | 13–14 Sept | Crews dispatched, routes avoid the predicted zone | 4 |
 | **15 Sept** | GFM/Sentinel-1 extent arrives (water in the Opava floodplain, agreeing with the Q100 zone); reroute | 5 |
 | 16 Sept | Grid view: Krnov substation, N people behind it | 6 |
 | After | Report: "100 % contacted before the outage, list ready in X min" | 7 |
+
+The EFAS fixture assumes an issue hour of 06:00 UTC (08:00 CEST) on 12 Sept; the bulletin gives the date only.
+Its forecast run plus 60 h puts modeled arrival at 14 Sept 00:00 UTC (02:00 CEST).
+GFM becomes available at the recorded sensing time on 15 Sept (05:00:59 UTC).
+The clock drives modeled remaining backup time after forecast arrival too, floored at zero; this is
+not a confirmed outage or evidence of a real patient's battery state.
+The replay is shared across demo users; other open tabs see updates on refresh. Reset operates on the demo
+database's event data, so enable it only with synthetic data. Session expiry always uses the real clock.
 
 The demo is **2–3 minutes**: slide → alert → click 2 people → one task with a route → satellite update → report.
 
@@ -225,8 +233,16 @@ The demo is **2–3 minutes**: slide → alert → click 2 people → one task w
    in `domain/access.ts`. `POST /signals/run {at}` (regional admin) polls the plugins as of a time; the replay slider
    will drive it. On the Krnov data at 12 Sept 12:00 UTC: both Krnov substations exposed, 36 h to outage, 29 of 30
    people listed (the nearest-substation simplification puts almost the whole town behind them).
-3. **Mayor screen** (Flow 3): map, list, statuses.
-4. **Replay slider** (section 4).
+3. ~~**Mayor screen** (Flow 3): map, list, statuses.~~ Done 28 Nov: `/alerts/[id]` (ranked list, counters as filters, map,
+   person panel with call script, outcome form, print). Opening the list or a person and every status change are written
+   to `audit_log`; "needs help" and a third "not reached" open a `Task` (`domain/contact.ts`, `domain/task.ts`).
+4. ~~**Replay slider** (section 4).~~ Done: app-wide demo controls (11–16 Sept, Czech local time), persistent shared
+   clock, hourly slider and milestone shortcuts. Forward seeks preserve calls/tasks; rewind and reset require
+   confirmation and clear alerts, signals, calls, tasks and demo access logs, keeping setup, users and register.
+   Names are sealed again before the warning. Signal polling and clock changes commit in one serialized transaction.
+   The regional admin and municipality officers can control it; the grid operator can read its time.
+   `DEMO_REPLAY=false` hides controls and disables seeking (off by default in production).
+   Crew dispatch/routing and the grid view remain separate build items; those milestone buttons only select time.
 5. **Crew view and one route** (Flow 4).
 6. **GFM update** (Flow 5).
 7. Report (Flow 7), grid view (Flow 6), SMS mock (Flow 8): only if time allows.
@@ -238,3 +254,17 @@ The demo is **2–3 minutes**: slide → alert → click 2 people → one task w
 - [x] One app, with what each user sees decided by their role (decided 28 Nov; see "Users, roles and sign-in")
 - [x] Where the GFM polygon comes from: EODC's public GFM STAC, no account needed (decided 28 Nov).
 - [ ] Hosting for the judges (a live URL is needed on TAIKAI).
+
+### Crew routing integration status
+
+The crew view at `/crew` reads the same Postgres tasks created by mayor call outcomes and locations from the
+fictional register. Routes are persisted in `task_routes`, keyed to the task, and cascade on replay reset.
+Routing writes only the route so a stale routing request cannot overwrite newly requested supplies.
+The shared queue contains unassigned jobs; specific crew assignment is not implemented.
+Names, address and phone are returned only for authorized municipality officers on active alerts and access is logged.
+Closed alerts and completed tasks disappear from the queue. The person panel links directly to its crew task.
+
+The crew view still has its own date selector; connecting it to the shared replay clock is the next step.
+The offline router falls back to a labeled schematic route for unrecorded destinations; live road routing needs ORS.
+Routing types/ports live in `domain/routing-task.ts` and `ports/out/routing-task-repository.ts`; the Postgres
+adapter maps mayor `open` tasks to the routing model and keeps the original task status and supplies intact.

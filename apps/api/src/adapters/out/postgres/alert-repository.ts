@@ -5,7 +5,7 @@ import type { Db } from "./client.js";
 import { alerts } from "./schema.js";
 
 export class PostgresAlertRepository implements AlertRepository {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly db: Pick<Db, "select" | "insert">) {}
 
   async findActive(municipalityId: string) {
     const [row] = await this.db.select().from(alerts).where(and(eq(alerts.municipalityId, municipalityId), eq(alerts.status, "active")));

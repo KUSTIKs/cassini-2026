@@ -1,6 +1,6 @@
 import type { MunicipalityRepository } from "../../../application/ports/out/municipality-repository.js";
-import type { TaskRepository } from "../../../application/ports/out/task-repository.js";
-import type { Task } from "../../../domain/task.js";
+import type { TaskRepository } from "../../../application/ports/out/routing-task-repository.js";
+import type { Task } from "../../../domain/routing-task.js";
 import { InMemoryTaskRepository } from "./in-memory-routing-repositories.js";
 
 /**
