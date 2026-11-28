@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me,
+  ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me,
   MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList,
   type CreateMunicipalityRequest, type SetContactStatusRequest,
 } from "@firstreach/contracts";
@@ -47,6 +47,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 });
 
 export const api = {
+  replay: () => request("/replay", {}, ReplayState),
+  seekReplay: (at: string, reset: boolean) => request("/replay/seek", json("POST", { at, reset }), ReplayState),
   me: () => request("/me", {}, Me),
   demoUsers: () => request("/auth/demo-users", {}, UserList),
   demoSignIn: (userId: string) => request("/auth/demo-sign-in", json("POST", { userId }), Session),

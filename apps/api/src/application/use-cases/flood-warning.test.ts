@@ -1,3 +1,6 @@
+import { ReplayUseCase } from "./replay.js";
+import type { ReplayStore } from "../ports/out/replay-store.js";
+import { REPLAY_START } from "../../domain/replay.js";
 import { readFileSync } from "node:fs";
 import { parse } from "csv-parse/sync";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -125,4 +128,54 @@ describe("Flow 2 on the Krnov 2024 data", () => {
     expect(after.id).toBe(before.id);
     expect(after.people.length).toBeGreaterThanOrEqual(before.people.length);
   });
+  it("replays the timeline, preserves calls going forward, and reseals names on confirmed rewind", async () => {
+    let at: Date | null = null;
+    const store: ReplayStore = {
+      time: async () => at,
+      exclusive: async (work) => work({
+        at, alerts, signals,
+        reset: async () => {
+          alerts.items.clear(); signals.items.clear();
+          flow3.contacts.items.splice(0); flow3.tasks.items.clear(); flow3.audit.items.splice(0);
+        },
+        setTime: async (next) => { at = next; },
+      }),
+    };
+    const replay = new ReplayUseCase({ ...repos, sources, newId, replay: store });
+    const seek = (iso: string, reset = false) => replay.seek(officer, { at: new Date(iso), reset });
+    await expect(replay.seek(grid, { at: REPLAY_START, reset: true })).rejects.toThrow();
+    await expect(seek("2024-09-17T00:00:00Z")).rejects.toThrow();
+    await seek(REPLAY_START.toISOString(), true);
+    expect(await alerts.findActive(krnovId)).toBeNull();
+    expect((await repos.register.stats(krnovId)).total).toBe(30);
+
+    await seek("2024-09-12T05:00:00Z");
+    expect(await alerts.findActive(krnovId)).toBeNull();
+    await seek("2024-09-12T06:00:00Z");
+    const opened = (await alerts.findActive(krnovId))!;
+    const first = opened.people[0]!.personId;
+    const demoStatus = new SetContactStatusUseCase({ ...repos, ...flow3, alerts, newId, clock: async () => (await store.time())! });
+    await demoStatus.execute(officer, { alertId: opened.id, personId: first, state: "needs_help", bring: ["oxygen"] });
+    expect(flow3.contacts.items[0]!.at).toEqual(new Date("2024-09-12T06:00:00Z"));
+    await seek("2024-09-13T12:00:00Z");
+    const later = (await alerts.findActive(krnovId))!;
+    expect(later.id).toBe(opened.id);
+    expect(later.people[0]!.hoursLeft).toBeLessThan(opened.people[0]!.hoursLeft);
+    expect((await getAlert.execute(officer, later.id)).counters.needs_help).toBe(1);
+    expect(flow3.tasks.items.size).toBe(1);
+    await seek("2024-09-15T08:00:00Z");
+    expect((await getAlert.execute(officer, later.id)).signals.some((s) => s.stage === "observed")).toBe(true);
+    await expect(seek(REPLAY_START.toISOString())).rejects.toThrow("Confirm reset");
+    expect((await alerts.findActive(krnovId))!.id).toBe(opened.id);
+    await seek(REPLAY_START.toISOString(), true);
+    expect(await alerts.get(opened.id)).toBeNull();
+    expect(flow3.contacts.items).toHaveLength(0);
+    expect(flow3.tasks.items.size).toBe(0);
+    expect(flow3.audit.items).toHaveLength(0);
+    expect(signals.items.size).toBe(0);
+    await seek("2024-09-12T06:00:00Z");
+    expect((await alerts.findActive(krnovId))!.id).not.toBe(opened.id);
+    expect((await repos.users.get(officer.id))!.grants).toEqual(officer.grants);
+  });
+
 });

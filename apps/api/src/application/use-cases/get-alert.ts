@@ -8,7 +8,7 @@ import type { AuditRepository } from "../ports/out/audit-repository.js";
 import type { ContactRepository } from "../ports/out/contact-repository.js";
 import type { MunicipalityRepository } from "../ports/out/municipality-repository.js";
 import type { RegisterRepository } from "../ports/out/register-repository.js";
-import type { Clock, IdGenerator } from "../ports/out/runtime.js";
+import type { IdGenerator } from "../ports/out/runtime.js";
 import type { SignalRepository } from "../ports/out/signal-repository.js";
 import type { SubstationRepository } from "../ports/out/substation-repository.js";
 import type { TaskRepository } from "../ports/out/task-repository.js";
@@ -22,7 +22,7 @@ type Deps = {
   contacts: ContactRepository;
   tasks: TaskRepository;
   audit: AuditRepository;
-  clock: Clock;
+  clock: () => Date | Promise<Date>;
   newId: IdGenerator;
 };
 
@@ -50,7 +50,7 @@ export class GetAlertUseCase implements GetAlert {
       this.deps.substations.listByMunicipality(alert.municipalityId),
     ]);
     if (unsealedIds.length > 0)
-      await this.deps.audit.append({ id: this.deps.newId(), at: this.deps.clock(), userId: actor.id, action: "view_list", alertId: alert.id, personId: null });
+      await this.deps.audit.append({ id: this.deps.newId(), at: await this.deps.clock(), userId: actor.id, action: "view_list", alertId: alert.id, personId: null });
 
     const details = new Map(records.map((r) => [r.id, toPersonDetails(r)]));
     const history = groupByPerson(contacts);

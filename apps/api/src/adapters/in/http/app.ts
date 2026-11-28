@@ -1,3 +1,5 @@
+import type { Replay } from "../../../application/ports/in/replay.js";
+import { replayRoutes } from "./routes/replay.js";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { requireUser, type AppEnv } from "./auth.js";
@@ -7,7 +9,7 @@ import { areaRoutes } from "./routes/areas.js";
 import { authRoutes, type AuthRouteDeps } from "./routes/auth.js";
 import { municipalityRoutes, type MunicipalityRouteDeps } from "./routes/municipalities.js";
 
-export type HttpDeps = MunicipalityRouteDeps & Parameters<typeof areaRoutes>[0] & AuthRouteDeps & AlertRouteDeps & { webOrigin: string };
+export type HttpDeps = MunicipalityRouteDeps & Parameters<typeof areaRoutes>[0] & AuthRouteDeps & AlertRouteDeps & { webOrigin: string; replay?: Replay };
 
 /**
  * DRIVING ADAPTER: translates HTTP <-> inbound ports.
@@ -24,6 +26,9 @@ export const createHttpApp = (deps: HttpDeps) => {
     .use("/municipalities/*", signedIn)
     .use("/municipalities", signedIn)
     .use("/areas/*", signedIn)
+    .use("/replay", signedIn)
+    .use("/replay/*", signedIn)
+    .route("/", replayRoutes(deps.replay))
     .use("/signals/*", signedIn)
     .use("/alerts/*", signedIn)
     .route("/", alertRoutes(deps))

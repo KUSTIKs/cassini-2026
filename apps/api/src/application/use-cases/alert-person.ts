@@ -9,7 +9,7 @@ import type { AlertRepository } from "../ports/out/alert-repository.js";
 import type { AuditRepository } from "../ports/out/audit-repository.js";
 import type { ContactRepository } from "../ports/out/contact-repository.js";
 import type { RegisterRepository } from "../ports/out/register-repository.js";
-import type { Clock, IdGenerator } from "../ports/out/runtime.js";
+import type { IdGenerator } from "../ports/out/runtime.js";
 import type { TaskRepository } from "../ports/out/task-repository.js";
 import { toPersonDetails } from "./get-alert.js";
 
@@ -19,7 +19,7 @@ type Deps = {
   contacts: ContactRepository;
   tasks: TaskRepository;
   audit: AuditRepository;
-  clock: Clock;
+  clock: () => Date | Promise<Date>;
   newId: IdGenerator;
 };
 
@@ -45,7 +45,7 @@ export class GetAlertPersonUseCase implements GetAlertPerson {
       this.deps.tasks.findOpen(alertId, personId),
     ]);
     if (!record) throw new NotFoundError("Person", personId);
-    await this.deps.audit.append({ id: this.deps.newId(), at: this.deps.clock(), userId: actor.id, action: "view_person", alertId, personId });
+    await this.deps.audit.append({ id: this.deps.newId(), at: await this.deps.clock(), userId: actor.id, action: "view_person", alertId, personId });
 
     const history = contacts.filter((c) => c.personId === personId).sort((a, b) => b.at.getTime() - a.at.getTime());
     return { ...entry, details: toPersonDetails(record), contact: summarizeContact(history), task, history };
@@ -58,7 +58,7 @@ export class SetContactStatusUseCase implements SetContactStatus {
 
   async execute(actor: User, input: Parameters<SetContactStatus["execute"]>[1]) {
     const alert = await unsealed(this.deps, actor, input.alertId, input.personId);
-    const now = this.deps.clock();
+    const now = await this.deps.clock();
     const history = (await this.deps.contacts.listByAlert(alert.id)).filter((c) => c.personId === input.personId);
     const decision = decideContact(history, input, { alertId: alert.id, personId: input.personId, by: actor.id, at: now });
 

@@ -1,0 +1,14 @@
+.bar { padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--surface-sunken); }
+.heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 20px; }
+.time { font-variant-numeric: tabular-nums; font-size: var(--fs-sm); }
+.note { color: var(--text-muted); font-size: var(--fs-xs); }
+.controls { display: flex; gap: 12px; align-items: end; margin: 10px 0; }
+.range { flex: 1; display: grid; gap: 3px; font-size: var(--fs-sm); }
+.range input { width: 100%; accent-color: var(--accent); }
+.stops { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.stops button { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); padding: 3px 7px; font-size: var(--fs-xs); cursor: pointer; }
+.stops button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; margin-bottom: 8px; background: var(--warning-soft); }
+.error { color: var(--danger); margin-top: 8px; }
+@media (max-width: 720px) { .bar { padding: 12px; } .controls { flex-wrap: wrap; } .range { flex-basis: 100%; } }
+

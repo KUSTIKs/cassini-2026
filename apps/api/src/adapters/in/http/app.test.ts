@@ -1,3 +1,5 @@
+import type { Replay } from "../../../application/ports/in/replay.js";
+import { ReplayState } from "@firstreach/contracts";
 import { ApiError, Me, MunicipalityList, MunicipalitySetup, Session, UserList } from "@firstreach/contracts";
 import { describe, expect, it } from "vitest";
 import { CreateMunicipalityUseCase } from "../../../application/use-cases/create-municipality.js";
@@ -23,7 +25,7 @@ import { createSessionCodec } from "./session.js";
 const ADMIN_ID = "00000000-0000-4000-8000-000000000001";
 const GRID_ID = "00000000-0000-4000-8000-000000000002";
 
-const build = ({ demoSignIn = true } = {}) => {
+const build = ({ demoSignIn = true, replay }: { demoSignIn?: boolean; replay?: Replay } = {}) => {
   const repos = {
     municipalities: new InMemoryMunicipalityRepository(),
     substations: new InMemorySubstationRepository(),
@@ -40,6 +42,7 @@ const build = ({ demoSignIn = true } = {}) => {
   const flow3 = { contacts: new InMemoryContactRepository(), tasks: new InMemoryTaskRepository(), audit: new InMemoryAuditRepository() };
   return createHttpApp({
     webOrigin: "http://localhost:3000",
+    ...(replay ? { replay } : {}),
     clock,
     sessions: createSessionCodec({ secret: "test-secret-at-least-16", ttlHours: 1 }),
     demoSignIn,
@@ -158,3 +161,32 @@ describe("HTTP: signals and alerts", () => {
   });
 });
 
+
+describe("HTTP: replay availability", () => {
+  it("requires a session and reports disabled replay without exposing mutation routes", async () => {
+    const app = build();
+    expect((await app.request("/replay")).status).toBe(401);
+    const token = await signIn(app, ADMIN_ID);
+    expect(await (await app.request("/replay", auth(token))).json()).toEqual({
+      enabled: false, at: null, start: null, end: null, canControl: false,
+    });
+    expect((await app.request("/replay/seek", post({ at: "2024-09-12T06:00:00Z", reset: true }, token))).status).toBe(404);
+  });
+});
+
+describe("HTTP: enabled replay", () => {
+  it("validates seeks, serializes the clock and blocks the old signal endpoint during replay", async () => {
+    const view = {
+      at: new Date("2024-09-12T06:00:00Z"), start: new Date("2024-09-10T22:00:00Z"),
+      end: new Date("2024-09-16T21:00:00Z"), canControl: true,
+    };
+    const app = build({ replay: { get: async () => view, seek: async (_actor, input) => ({ ...view, at: input.at }) } });
+    const token = await signIn(app, ADMIN_ID);
+    expect((await app.request("/replay/seek", post({ at: "bad" }, token))).status).toBe(400);
+    expect((await app.request("/replay/seek", post({ at: view.at.toISOString() }))).status).toBe(401);
+    const result = await app.request("/replay/seek", post({ at: "2024-09-13T12:00:00Z" }, token));
+    expect(result.status).toBe(200);
+    expect(ReplayState.parse(await result.json()).at).toBe("2024-09-13T12:00:00.000Z");
+    expect((await app.request("/signals/run", post({ at: view.at.toISOString() }, token))).status).toBe(400);
+  });
+});

@@ -345,3 +345,14 @@ export const SignalRunReport = z.object({
 });
 export type SignalRunReport = z.infer<typeof SignalRunReport>;
 
+
+/** Demo-only shared clock. Null bounds mean replay is disabled. */
+export const ReplayState = z.object({
+  enabled: z.boolean(),
+  at: z.iso.datetime().nullable(),
+  start: z.iso.datetime().nullable(),
+  end: z.iso.datetime().nullable(),
+  canControl: z.boolean(),
+});
+export type ReplayState = z.infer<typeof ReplayState>;
+export const ReplaySeekRequest = z.object({ at: z.iso.datetime(), reset: z.boolean().default(false) });

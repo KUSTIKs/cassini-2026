@@ -1,3 +1,5 @@
+import { PostgresReplayStore } from "../adapters/out/postgres/replay-store.js";
+import { ReplayUseCase } from "../application/use-cases/replay.js";
 import { randomUUID } from "node:crypto";
 import { createHttpApp } from "../adapters/in/http/app.js";
 import { createSessionCodec } from "../adapters/in/http/session.js";
@@ -58,8 +60,11 @@ export const buildContainer = (config: Config) => {
 
   // use cases
   const repos = { municipalities, substations, register };
+  const replay = new PostgresReplayStore(db);
+  const eventClock = config.demoReplay ? async () => (await replay.time()) ?? clock() : clock;
   const http = createHttpApp({
     webOrigin: config.webOrigin,
+    ...(config.demoReplay ? { replay: new ReplayUseCase({ ...repos, sources, newId, replay }) } : {}),
     clock,
     sessions: createSessionCodec({ secret: config.sessionSecret, ttlHours: 12 }),
     demoSignIn: config.demoSignIn,
@@ -77,9 +82,9 @@ export const buildContainer = (config: Config) => {
       onSourceError: (id, error) => console.warn(`Signal source "${id}" failed:`, (error as Error).message),
     }),
     listAlerts: new ListAlertsUseCase({ alerts }),
-    getAlert: new GetAlertUseCase({ ...repos, alerts, signals, contacts, tasks, audit, clock, newId }),
-    getAlertPerson: new GetAlertPersonUseCase({ ...repos, alerts, contacts, tasks, audit, clock, newId }),
-    setContactStatus: new SetContactStatusUseCase({ ...repos, alerts, contacts, tasks, audit, clock, newId }),
+    getAlert: new GetAlertUseCase({ ...repos, alerts, signals, contacts, tasks, audit, clock: eventClock, newId }),
+    getAlertPerson: new GetAlertPersonUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
+    setContactStatus: new SetContactStatusUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
   });
 
   return { http, close };

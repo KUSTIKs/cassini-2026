@@ -1,4 +1,6 @@
 import { RunSignalsRequest, SetContactStatusRequest } from "@firstreach/contracts";
+import type { Replay } from "../../../../application/ports/in/replay.js";
+import { BadRequestError } from "../errors.js";
 import { Hono } from "hono";
 import type { GetAlert, GetAlertPerson, ListAlerts, RunSignals, SetContactStatus } from "../../../../application/ports/in/alerts.js";
 import type { AppEnv } from "../auth.js";
@@ -7,6 +9,7 @@ import { Id, parseWith } from "../validate.js";
 
 export type AlertRouteDeps = {
   runSignals: RunSignals;
+  replay?: Replay;
   listAlerts: ListAlerts;
   getAlert: GetAlert;
   getAlertPerson: GetAlertPerson;
@@ -17,6 +20,8 @@ export type AlertRouteDeps = {
 export const alertRoutes = (deps: AlertRouteDeps) =>
   new Hono<AppEnv>()
     .post("/signals/run", async (c) => {
+      if (deps.replay && (await deps.replay.get(c.get("actor"))).at)
+        throw new BadRequestError("Use the replay controls while the demo clock is active.");
       const { at } = parseWith(RunSignalsRequest, await c.req.json().catch(() => null));
       return c.json(toSignalRunReport(await deps.runSignals.execute(c.get("actor"), { at: new Date(at) })));
     })

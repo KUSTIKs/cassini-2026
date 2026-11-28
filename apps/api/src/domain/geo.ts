@@ -50,3 +50,6 @@ export const distanceMeters = (a: LngLat, b: LngLat): number => {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
 };
+
+/** Broad-phase overlap for showing contextual hazard layers, not proof of exposure. */
+export const bboxesOverlap = (a: BBox, b: BBox) => a.west <= b.east && b.west <= a.east && a.south <= b.north && b.south <= a.north;

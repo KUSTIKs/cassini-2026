@@ -29,7 +29,7 @@ export const PersonPanel = ({ alertId, person, municipalityName, closeHref }: Pr
 
       <dl className={styles.facts}>
         <dt>Time left</dt>
-        <dd><span className={styles.left} data-urgency={urgencyOf(person.hoursLeft)}>{hours(person.hoursLeft)}</span> <span className={styles.muted}>outage in {hours(person.hoursUntilOutage)} + {hours(person.backupHours)} battery</span></dd>
+        <dd><span className={styles.left} data-urgency={urgencyOf(person.hoursLeft)}>{hours(person.hoursLeft)}</span> <span className={styles.muted}>{person.hoursUntilOutage > 0 ? `outage in ${hours(person.hoursUntilOutage)} + ${hours(person.backupHours)} battery` : `modeled backup remaining; ${hours(person.backupHours)} total capacity`}</span></dd>
         <dt>Device</dt><dd>{DEVICE_LABEL[person.device]}</dd>
         <dt>Home</dt><dd>{person.livesAlone ? "Lives alone" : "Not alone"} · {MOBILITY_LABEL[person.mobility]} · {person.floor === 0 ? "ground floor" : `floor ${person.floor}`}{person.homeInZone && " · home in the flood zone"}</dd>
         <dt>Carer</dt><dd>{d.carerName ? <>{d.carerName}{d.carerPhone && <>, <a href={`tel:${d.carerPhone.replace(/\s/g, "")}`}>{d.carerPhone}</a></>}</> : <span className={styles.muted}>None listed</span>}</dd>

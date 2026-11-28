@@ -17,7 +17,7 @@ export const AlertHeader = ({ alert }: { alert: AlertDetail }) => {
       <p className={styles.lead}>
         {alert.people.length} {alert.people.length === 1 ? "person" : "people"} who depend on electricity at home are behind{" "}
         {alert.substations.length} {alert.substations.length === 1 ? "substation" : "substations"} in the flood zone.{" "}
-        {Number.isFinite(soonest) && (soonest > 0 ? `Power is expected to go in about ${hours(soonest)}.` : "The water is there now.")}{" "}
+        {Number.isFinite(soonest) && (soonest > 0 ? `Power is expected to go in about ${hours(soonest)}.` : "The forecast arrival time has passed; a grid outage is not yet confirmed.")}{" "}
         <span className={styles.asOf}>As of {when(alert.updatedAt)}.</span>
       </p>
       <ul className={styles.signals} aria-label="Sources">

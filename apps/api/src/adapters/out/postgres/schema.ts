@@ -156,3 +156,9 @@ export const auditLog = pgTable(
   },
   (t) => [index("audit_log_alert").on(t.alertId)],
 );
+
+/** Shared, persistent demo clock. Only used with DEMO_REPLAY enabled. */
+export const replayState = pgTable("replay_state", {
+  id: text("id").primaryKey(),
+  at: timestamp("at", { withTimezone: true }).notNull(),
+});
