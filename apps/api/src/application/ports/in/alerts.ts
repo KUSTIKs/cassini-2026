@@ -5,7 +5,7 @@ import type { ExposedPerson, ExposedSubstation } from "../../../domain/exposure.
 import type { Substation } from "../../../domain/substation.js";
 import type { HazardSignal } from "../../../domain/hazard-signal.js";
 import type { RegisteredPerson } from "../../../domain/registered-person.js";
-import type { Task } from "../../../domain/task.js";
+import type { Task, TaskEvent } from "../../../domain/task.js";
 
 /** Inbound ports for Flow 2 (early warning) and the read side of Flow 3. */
 
@@ -29,7 +29,9 @@ export type PersonDetails = Pick<
   "fullName" | "address" | "phone" | "carerName" | "carerPhone" | "location" | "externalRef"
 >;
 export type ContactSummary = { state: ContactState; at: Date | null; bring: readonly Bring[]; attempts: number };
-export type AlertPersonView = ExposedPerson & { details: PersonDetails | null; contact: ContactSummary; task: Task | null };
+/** A task as the mayor sees it: who has it and the latest line of its timeline. */
+export type TaskView = Task & { teamName: string | null; lastEvent: TaskEvent | null };
+export type AlertPersonView = ExposedPerson & { details: PersonDetails | null; contact: ContactSummary; task: TaskView | null };
 export type AlertCounters = Record<ContactState, number> & { total: number };
 
 export type AlertView = {
@@ -48,7 +50,12 @@ export interface GetAlert {
 }
 
 /** One person, opened from the list. Allowed only where the unsealing policy allows; every call is logged. */
-export type AlertPersonDetail = AlertPersonView & { details: PersonDetails; history: ContactRecord[] };
+export type AlertPersonDetail = AlertPersonView & {
+  details: PersonDetails;
+  history: ContactRecord[];
+  /** What the response team did so far: claimed, on the way, on scene, cut off… */
+  timeline: Array<TaskEvent & { teamName: string | null }>;
+};
 export interface GetAlertPerson {
   execute(actor: User, input: { alertId: string; personId: string }): Promise<AlertPersonDetail>;
 }

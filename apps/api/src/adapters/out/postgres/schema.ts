@@ -73,10 +73,12 @@ export const userRoles = pgTable(
   "user_roles",
   {
     userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-    role: text("role", { enum: ["regional_admin", "grid_operator", "municipality_officer"] }).notNull(),
+    role: text("role", { enum: ["regional_admin", "grid_operator", "municipality_officer", "dispatcher", "responder"] }).notNull(),
     municipalityId: uuid("municipality_id").references(() => municipalities.id, { onDelete: "cascade" }),
+    organisationId: uuid("organisation_id").references(() => organisations.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "cascade" }),
   },
-  (t) => [unique("user_roles_unique").on(t.userId, t.role, t.municipalityId).nullsNotDistinct()],
+  (t) => [unique("user_roles_unique").on(t.userId, t.role, t.municipalityId, t.organisationId, t.teamId).nullsNotDistinct()],
 );
 
 /** Signals from every plugin, one shape (ARCHITECTURE.md §6). Upserted by id. */
@@ -137,7 +139,10 @@ export const tasks = pgTable(
     personId: uuid("person_id").notNull(),
     reason: text("reason", { enum: ["needs_help", "door_check"] }).notNull(),
     bring: jsonb("bring").$type<string[]>().notNull(),
-    state: text("state", { enum: ["open", "en_route", "done"] }).notNull(),
+    state: text("state", { enum: ["open", "assigned", "en_route", "on_scene", "done"] }).notNull(),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }),
+    escalation: jsonb("escalation").$type<{ kind: "water_rescue"; reason: string; at: string; walkRemainingM: number | null }>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
     completionNote: text("completion_note"),
@@ -172,3 +177,50 @@ export const taskRoutes = pgTable("task_routes", {
   taskId: uuid("task_id").primaryKey().references(() => tasks.id, { onDelete: "cascade" }),
   route: jsonb("route").$type<Omit<TaskRoute, "computedAt"> & { computedAt: string }>().notNull(),
 });
+
+// ---------- response organisations (Flow 4) ----------
+export const organisations = pgTable("organisations", {
+  id: uuid("id").primaryKey(),
+  name: text("name").notNull(),
+  kind: text("kind", { enum: ["fire_rescue", "volunteer_fire", "ambulance", "municipal_police", "ngo"] }).notNull(),
+  /** "region" or a list of municipality ids. */
+  coverage: jsonb("coverage").$type<"region" | string[]>().notNull(),
+});
+
+export const facilities = pgTable("facilities", {
+  id: uuid("id").primaryKey(),
+  organisationId: uuid("organisation_id").notNull().references(() => organisations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  kind: text("kind", { enum: ["station", "depot", "shelter", "hospital"] }).notNull(),
+  lng: real("lng").notNull(),
+  lat: real("lat").notNull(),
+  equipment: jsonb("equipment").$type<string[]>().notNull(),
+  status: text("status", { enum: ["operational", "limited", "flooded", "closed"] }).notNull(),
+});
+
+export const teams = pgTable("teams", {
+  id: uuid("id").primaryKey(),
+  organisationId: uuid("organisation_id").notNull().references(() => organisations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  baseFacilityId: uuid("base_facility_id").references(() => facilities.id, { onDelete: "set null" }),
+  capabilities: jsonb("capabilities").$type<string[]>().notNull(),
+});
+
+/** A task's timeline: claims, status changes, positions, escalations. Append-only. */
+export const taskEvents = pgTable(
+  "task_events",
+  {
+    id: uuid("id").primaryKey(),
+    taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+    alertId: uuid("alert_id").notNull().references(() => alerts.id, { onDelete: "cascade" }),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    actorId: uuid("actor_id"),
+    teamId: uuid("team_id"),
+    kind: text("kind", { enum: ["created", "needs_updated", "assigned", "status", "escalated", "position", "note"] }).notNull(),
+    state: text("state", { enum: ["open", "assigned", "en_route", "on_scene", "done"] }),
+    text: text("text"),
+    lng: real("lng"),
+    lat: real("lat"),
+  },
+  (t) => [index("task_events_task").on(t.taskId), index("task_events_alert").on(t.alertId)],
+);

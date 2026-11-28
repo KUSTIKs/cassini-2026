@@ -1,6 +1,6 @@
 import type { UserSummary } from "@firstreach/contracts";
-import { AlertIcon, MapIcon, TownIcon } from "@/components/ui/icons";
-import { isOfficerOnly, officerMunicipalities } from "@/lib/roles";
+import { AlertIcon, BoltIcon, MapIcon, TownIcon } from "@/components/ui/icons";
+import { isOfficerOnly, isResponseOnly, officerMunicipalities } from "@/lib/roles";
 import { NavLink } from "./NavLink";
 import styles from "./Sidebar.module.css";
 import { UserMenu } from "./UserMenu";
@@ -17,11 +17,19 @@ export const Sidebar = ({ user }: { user: UserSummary | null }) => (
       FirstReach
     </div>
     <nav aria-label="Main" className={styles.nav}>
-      <NavLink href="/incidents" activePaths={["/alerts"]} icon={<AlertIcon />}>Incidents</NavLink>
-      <NavLink href="/municipalities" icon={<TownIcon />}>
-        {navLabel(user)}
-      </NavLink>
-      <NavLink href="/crew" icon={<MapIcon />}>Crew tasks</NavLink>
+      {user && isResponseOnly(user) ? (
+        <>
+          <NavLink href="/crew" icon={<MapIcon />}>Tasks</NavLink>
+          <NavLink href="/organisations" icon={<BoltIcon />}>Teams and bases</NavLink>
+        </>
+      ) : (
+        <>
+          <NavLink href="/incidents" activePaths={["/alerts"]} icon={<AlertIcon />}>Incidents</NavLink>
+          <NavLink href="/municipalities" icon={<TownIcon />}>{navLabel(user)}</NavLink>
+          {!(user && isOfficerOnly(user)) && <NavLink href="/crew" icon={<MapIcon />}>Response tasks</NavLink>}
+          <NavLink href="/organisations" icon={<BoltIcon />}>Teams and bases</NavLink>
+        </>
+      )}
     </nav>
     <div className={styles.bottom}>
       {user && <UserMenu user={user} />}

@@ -29,11 +29,18 @@ export const ApiError = z.object({
 export type ApiError = z.infer<typeof ApiError>;
 
 // ---------- access ----------
-export const Role = z.enum(["regional_admin", "grid_operator", "municipality_officer"]);
+export const Role = z.enum(["regional_admin", "grid_operator", "municipality_officer", "dispatcher", "responder"]);
 export type Role = z.infer<typeof Role>;
 
-/** A role the user holds; officers' grants name their municipality. One user can hold several. */
-export const RoleGrant = z.object({ role: Role, municipalityId: z.string().nullable() });
+/** A role the user holds and what it's scoped to: a municipality (officer), an organisation (dispatcher) or a team (responder). */
+export const RoleGrant = z.object({
+  role: Role,
+  municipalityId: z.string().nullable(),
+  organisationId: z.string().nullable().optional(),
+  teamId: z.string().nullable().optional(),
+  /** Readable scope for the UI, e.g. "Krnov" or "Water rescue Krnov". */
+  scopeName: z.string().nullable().optional(),
+});
 export type RoleGrant = z.infer<typeof RoleGrant>;
 
 export const UserSummary = z.object({
@@ -246,16 +253,50 @@ export const ContactSummary = z.object({
 });
 export type ContactSummary = z.infer<typeof ContactSummary>;
 
+export const ResponseState = z.enum(["open", "assigned", "en_route", "on_scene", "done"]);
+export type ResponseState = z.infer<typeof ResponseState>;
+
+export const Escalation = z.object({
+  kind: z.literal("water_rescue"),
+  reason: z.string(),
+  at: z.iso.datetime(),
+  walkRemainingM: z.number().nullable(),
+});
+export type Escalation = z.infer<typeof Escalation>;
+
+/** The latest line of a task's timeline, shown on the mayor's row. */
+export const TaskEventSummary = z.object({
+  kind: z.enum(["created", "needs_updated", "assigned", "status", "escalated", "position", "note"]),
+  at: z.iso.datetime(),
+  text: z.string().nullable(),
+});
+
 export const TaskSummary = z.object({
   id: z.string(),
   reason: z.enum(["needs_help", "door_check"]),
   bring: z.array(Bring),
-  state: z.enum(["open", "en_route", "done"]),
+  state: ResponseState,
+  teamId: z.string().nullable(),
+  teamName: z.string().nullable(),
+  escalation: Escalation.nullable(),
+  lastEvent: TaskEventSummary.nullable(),
   createdAt: z.iso.datetime(),
   completionNote: z.string().nullable(),
   completedAt: z.iso.datetime().nullable(),
 });
 export type TaskSummary = z.infer<typeof TaskSummary>;
+
+export const TaskEvent = z.object({
+  id: z.string(),
+  at: z.iso.datetime(),
+  kind: TaskEventSummary.shape.kind,
+  state: ResponseState.nullable(),
+  text: z.string().nullable(),
+  location: LngLat.nullable(),
+  actorName: z.string().nullable(),
+  teamName: z.string().nullable(),
+});
+export type TaskEvent = z.infer<typeof TaskEvent>;
 
 export const AlertPerson = z.object({
   personId: z.string(),
@@ -295,7 +336,7 @@ export const ContactRecord = z.object({
 });
 
 /** One person, opened from the list (only for unsealed viewers; every open is logged). */
-export const AlertPersonDetail = AlertPerson.extend({ details: PersonDetails, history: z.array(ContactRecord) });
+export const AlertPersonDetail = AlertPerson.extend({ details: PersonDetails, history: z.array(ContactRecord), timeline: z.array(TaskEvent) });
 export type AlertPersonDetail = z.infer<typeof AlertPersonDetail>;
 
 export const SetContactStatusRequest = z.object({
@@ -410,6 +451,26 @@ export const Task = z.object({
   state: TaskState,
   route: TaskRoute.nullable(),
 });
+
+export const TaskAccess = z.object({ see: z.boolean(), details: z.boolean(), claim: z.boolean(), assign: z.boolean(), progress: z.boolean() });
+export type TaskAccess = z.infer<typeof TaskAccess>;
+
+/** One task in a team's queue: the route, the response state, and what this viewer may do. */
+export const QueueTask = z.object({
+  /** Enough to choose a task before the team may see who it is: street (no number), device, time left, distance. */
+  summary: z.object({
+    street: z.string().nullable(),
+    device: z.enum(["ventilator", "oxygen_concentrator", "other"]).nullable(),
+    hoursLeft: z.number().nullable(),
+    distanceM: z.number().nullable(),
+  }),
+  task: Task,
+  response: TaskSummary,
+  access: TaskAccess,
+  destination: LonLat.nullable(),
+  person: z.object({ fullName: z.string(), address: z.string(), phone: z.string() }).nullable(),
+});
+export type QueueTask = z.infer<typeof QueueTask>;
 export type Task = z.infer<typeof Task>;
 
 /** POST /tasks/:id/route. Omit `from` in replay; the fixed crew start is used. */
@@ -444,7 +505,7 @@ export type RerouteOpenTasksResponse = z.infer<typeof RerouteOpenTasksResponse>;
 
 /** GET /tasks/open?crewId= */
 export const OpenTasksResponse = z.object({
-  tasks: z.array(z.object({ task: Task, destination: LonLat.nullable(), person: z.object({ fullName: z.string(), address: z.string(), phone: z.string() }).nullable(), canUpdate: z.boolean() })),
+  tasks: z.array(QueueTask),
 });
 export type OpenTasksResponse = z.infer<typeof OpenTasksResponse>;
 
@@ -502,7 +563,58 @@ export const IncidentList = z.object({ items: z.array(IncidentSummary) });
 export type IncidentList = z.infer<typeof IncidentList>;
 
 
-export const SetTaskProgressRequest = z.object({ state: z.enum(["en_route", "done"]), note: z.string().max(500).optional() });
-export const TaskProgressResponse = z.object({
-  id: z.string(), state: z.enum(["open", "en_route", "done"]), completionNote: z.string().nullable(), completedAt: z.iso.datetime().nullable(),
+// ---------- response (Flow 4): teams take tasks and report progress ----------
+export const TaskActionRequest = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("claim"), teamId: z.string().optional() }),
+  z.object({ action: z.literal("assign"), teamId: z.string() }),
+  z.object({ action: z.literal("start") }),
+  z.object({ action: z.literal("arrive") }),
+  z.object({ action: z.literal("finish"), note: z.string().min(1).max(500) }),
+  z.object({ action: z.literal("cannot_reach"), note: z.string().min(1).max(500) }),
+  z.object({ action: z.literal("position"), location: LngLat }),
+  z.object({ action: z.literal("note"), note: z.string().min(1).max(500) }),
+]);
+export type TaskActionRequest = z.infer<typeof TaskActionRequest>;
+
+
+
+export const TaskActionResponse = z.object({ task: TaskSummary, event: TaskEvent });
+export type TaskActionResponse = z.infer<typeof TaskActionResponse>;
+
+export const TaskTimelineResponse = z.object({ task: TaskSummary, access: TaskAccess, events: z.array(TaskEvent) });
+export type TaskTimelineResponse = z.infer<typeof TaskTimelineResponse>;
+
+// ---------- directory: organisations, bases, teams ----------
+export const Equipment = z.enum(["boat", "generator", "oxygen", "transport", "medical", "high_vehicle"]);
+export type Equipment = z.infer<typeof Equipment>;
+export const FacilityKind = z.enum(["station", "depot", "shelter", "hospital"]);
+export const FacilityStatus = z.enum(["operational", "limited", "flooded", "closed"]);
+
+export const FacilityDto = z.object({
+  id: z.string(), organisationId: z.string(), name: z.string(), kind: FacilityKind,
+  location: LngLat, equipment: z.array(Equipment), status: FacilityStatus,
 });
+export type FacilityDto = z.infer<typeof FacilityDto>;
+
+export const TeamDto = z.object({
+  id: z.string(), organisationId: z.string(), name: z.string(), baseFacilityId: z.string().nullable(),
+  capabilities: z.array(Equipment), members: z.array(z.object({ id: z.string(), name: z.string() })),
+});
+export type TeamDto = z.infer<typeof TeamDto>;
+
+export const OrganisationDto = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(["fire_rescue", "volunteer_fire", "ambulance", "municipal_police", "ngo"]),
+  coverage: z.union([z.literal("region"), z.array(z.string())]),
+  /** True when the viewer may add or change its bases and teams. */
+  canManage: z.boolean(),
+  facilities: z.array(FacilityDto),
+  teams: z.array(TeamDto),
+});
+export type OrganisationDto = z.infer<typeof OrganisationDto>;
+export const DirectoryResponse = z.object({ organisations: z.array(OrganisationDto) });
+export type DirectoryResponse = z.infer<typeof DirectoryResponse>;
+
+export const SaveFacilityRequest = FacilityDto.omit({ id: true, organisationId: true });
+export type SaveFacilityRequest = z.infer<typeof SaveFacilityRequest>;

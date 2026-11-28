@@ -5,6 +5,7 @@ import type { FitBoundsOptions, GeoJSONSource, LngLatBoundsLike, Map as MapLibre
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 import styles from "./crew.module.css";
+import { routeIsCurrent } from "./route-current";
 
 export type MapTask = { task: TaskResponse; destination: LonLat | null; person?: { fullName: string } | null };
 
@@ -197,11 +198,11 @@ function render(map: MapLibreMap, { hazards, substations, tasks, selectedId }: O
   set(
     "routes",
     tasks.flatMap(({ task }) =>
-      task.route && task.route.provider !== "fixture" ? [{ type: "Feature" as const, geometry: task.route.line, properties: { selected: task.id === selectedId } }] : [],
+      task.route && routeIsCurrent(task.route, hazards) ? [{ type: "Feature" as const, geometry: task.route.line, properties: { selected: task.id === selectedId } }] : [],
     ),
   );
   const selected = tasks.find((t) => t.task.id === selectedId);
-  const route = selected?.task.route?.provider === "fixture" ? null : selected?.task.route;
+  const route = selected?.task.route && routeIsCurrent(selected.task.route, hazards) ? selected.task.route : null;
   set(
     "walk",
     route?.destinationInHazard
@@ -236,6 +237,7 @@ function render(map: MapLibreMap, { hazards, substations, tasks, selectedId }: O
       [Math.min(...lons), Math.min(...lats)],
       [Math.max(...lons), Math.max(...lats)],
     ];
+    if (JSON.stringify(lastFit.get(map)) === JSON.stringify(bounds)) return;
     lastFit.set(map, bounds);
     map.fitBounds(bounds, { ...FIT, duration: initial ? 0 : 600 });
   }

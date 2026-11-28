@@ -1,4 +1,5 @@
 "use server";
+import type { TaskActionRequest } from "@firstreach/contracts";
 import { revalidatePath } from "next/cache";
 import { api } from "@/lib/api-client";
 
@@ -27,8 +28,9 @@ export const recheckRoutesAction = async (municipalityId: string) => {
 };
 
 
-export const setTaskProgressAction = async (taskId: string, state: "en_route" | "done", note?: string) => {
-  const result = await api.setTaskProgress(taskId, state, note);
+/** Every response action goes through one endpoint; the API decides what this user may do to this task. */
+export const taskAction = async (taskId: string, body: TaskActionRequest) => {
+  const result = await api.taskAction(taskId, body);
   if (result.ok) {
     revalidatePath("/crew");
     revalidatePath("/incidents");
@@ -36,3 +38,5 @@ export const setTaskProgressAction = async (taskId: string, state: "en_route" | 
   }
   return result;
 };
+
+export const loadTimeline = async (taskId: string) => api.taskTimeline(taskId);

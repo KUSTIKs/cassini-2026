@@ -57,6 +57,13 @@
       "when": 1795892042327,
       "tag": "0007_cheerful_sinister_six",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795900496679,
+      "tag": "0008_outgoing_lilith",
+      "breakpoints": true
     }
   ]
 }

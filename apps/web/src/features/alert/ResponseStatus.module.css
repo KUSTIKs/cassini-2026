@@ -1,0 +1,11 @@
+/* In list rows: neutral text, like a Linear property. */
+.compact { font-size: var(--fs-sm); color: var(--text-muted); }
+.block { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius); font-size: var(--fs-sm); background: var(--surface-sunken); }
+.block[data-tone="active"] { background: var(--accent-soft); }
+.block[data-tone="active"] strong { color: var(--accent); }
+.block[data-tone="water"] { background: color-mix(in srgb, var(--water) 12%, transparent); }
+.block[data-tone="water"] strong { color: var(--water); }
+.block[data-tone="done"] { background: var(--success-soft); }
+.block[data-tone="done"] strong { color: var(--success); }
+.block[data-tone="waiting"] strong { color: var(--warning); }
+.muted { color: var(--text-muted); }

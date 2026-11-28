@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { SetTaskProgressUseCase } from "../../../application/use-cases/set-task-progress.js";
+import { RespondToTaskUseCase } from "../../../application/use-cases/respond-to-task.js";
+import { PostgresDirectoryRepository } from "./directory-repository.js";
+import { PostgresUserRepository } from "./user-repository.js";
 import { SetContactStatusUseCase } from "../../../application/use-cases/alert-person.js";
 import { ListOpenTasksUseCase } from "../../../application/use-cases/list-open-tasks.js";
 import { PlanTaskRouteUseCase } from "../../../application/use-cases/plan-task-route.js";
@@ -14,7 +16,7 @@ import { PostgresRegisterRepository } from "./register-repository.js";
 import { PostgresPersonLocationRepository } from "./person-location-repository.js";
 import { PostgresRoutingTaskRepository } from "./routing-task-repository.js";
 import { PostgresSignalRepository } from "./signal-repository.js";
-import { alerts, municipalities, registeredPeople, taskRoutes } from "./schema.js";
+import { alerts, municipalities, organisations, registeredPeople, taskRoutes, teams } from "./schema.js";
 
 /** Opt in with TEST_DATABASE_URL against a migrated database. Every write rolls back. */
 describe.skipIf(!process.env.TEST_DATABASE_URL)("Postgres: mayor-to-crew task flow", () => {
@@ -24,6 +26,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Postgres: mayor-to-crew task fl
     const now = new Date("2024-09-12T06:00:00Z");
     const officer: User = { id: randomUUID(), name: "Test officer", email: null, organisation: "Town",
       grants: [{ role: "municipality_officer", municipalityId }] };
+    const orgId = randomUUID(), teamId = randomUUID();
+    const responder: User = { id: randomUUID(), name: "Test responder", email: null, organisation: "Fire service",
+      grants: [{ role: "responder", municipalityId: null, teamId }] };
     const rollback = new Error("rollback test");
     try {
       await expect(root.db.transaction(async (tx) => {
@@ -46,20 +51,30 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Postgres: mayor-to-crew task fl
           contacts: new PostgresContactRepository(db), tasks: new PostgresTaskRepository(db), audit: new PostgresAuditRepository(db),
           clock: () => now, newId: randomUUID,
         };
+        await tx.insert(organisations).values({ id: orgId, name: "Test fire service", kind: "fire_rescue", coverage: "region" });
+        await tx.insert(teams).values({ id: teamId, organisationId: orgId, name: "Test crew", baseFacilityId: null, capabilities: ["generator", "oxygen"] });
+        const directory = new PostgresDirectoryRepository(db);
         const calls = new SetContactStatusUseCase(deps);
         const routingTasks = new PostgresRoutingTaskRepository(db);
         const locations = new PostgresPersonLocationRepository(db);
-        const list = new ListOpenTasksUseCase(routingTasks, locations, deps);
+        const list = new ListOpenTasksUseCase({ routing: routingTasks, tasks: deps.tasks, directory, people: locations, register: deps.register, audit: deps.audit, clock: deps.clock, newId: deps.newId });
         const created = await calls.execute(officer, { alertId, personId, state: "needs_help", bring: ["oxygen"] });
         const taskId = created.task!.id;
         const own = (await list.execute(officer, {})).find((v) => v.task.id === taskId)!;
-        expect(own).toMatchObject({ task: { id: taskId, bring: ["oxygen"] }, person: { fullName: "Synthetic test person" } });
+        // The officer follows the task; names in the queue are for the team that has it.
+        expect(own).toMatchObject({ task: { id: taskId, bring: ["oxygen"] }, person: null, access: { see: true, claim: false } });
         expect(own.destination![0]).toBeCloseTo(17.705);
-        expect((await deps.audit.listByAlert(alertId)).some((e) => e.action === "view_person")).toBe(true);
+        const respond = new RespondToTaskUseCase({ tasks: deps.tasks, directory, audit: deps.audit, users: new PostgresUserRepository(db), clock: deps.clock, newId: deps.newId });
+        await respond.execute(responder, { taskId, action: "claim" });
+        const mine = (await list.execute(responder, {})).find((v) => v.task.id === taskId)!;
+        expect(mine.person).toMatchObject({ fullName: "Synthetic test person" });
+        expect((await deps.audit.listByAlert(alertId)).some((e) => e.action === "view_person" && e.userId === responder.id)).toBe(true);
+        expect((await deps.tasks.events({ taskId })).map((e) => e.kind)).toEqual(["created", "assigned"]);
         const other: User = { ...officer, grants: [{ role: "municipality_officer", municipalityId: randomUUID() }] };
         expect(await list.execute(other, {})).not.toEqual(expect.arrayContaining([expect.objectContaining({ task: expect.objectContaining({ id: taskId }) })]));
         const grid: User = { ...officer, grants: [{ role: "grid_operator", municipalityId: null }] };
-        expect((await list.execute(grid, {})).find((v) => v.task.id === taskId)!.person).toBeNull();
+        // The grid operator holds the register, not the response: no tasks in their queue.
+        expect((await list.execute(grid, {})).some((v) => v.task.id === taskId)).toBe(false);
 
         const plan = new PlanTaskRouteUseCase(routingTasks, locations, new PostgresSignalRepository(db), {
           route: async ({ from, to }) => ({ line: { type: "LineString", coordinates: [from, to] },
@@ -77,14 +92,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Postgres: mayor-to-crew task fl
         for (let i = 0; i < 3; i++) await calls.execute(officer, { alertId, personId: otherPersonId, state: "not_reached" });
         const door = (await list.execute(officer, {})).find((v) => v.task.personId === otherPersonId)!;
         expect(door.task.bring).toEqual(["door_check"]);
-        const progress = new SetTaskProgressUseCase(deps);
-        await progress.execute(officer, { taskId, state: "en_route" });
+        await expect(respond.execute(officer, { taskId, action: "start" })).rejects.toThrow();
+        await respond.execute(responder, { taskId, action: "start" });
         expect((await routingTasks.findById(taskId))!.state).toBe("en_route");
-        await progress.execute(officer, { taskId, state: "done", note: "Delivered oxygen and confirmed backup." });
+        await respond.execute(responder, { taskId, action: "finish", note: "Delivered oxygen and confirmed backup." });
         const completed = (await new PostgresTaskRepository(db).get(taskId))!;
-        expect(completed).toMatchObject({ state: "done", completedBy: officer.id, completedAt: now,
+        expect(completed).toMatchObject({ state: "done", teamId, completedBy: responder.id, completedAt: now,
           completionNote: "Delivered oxygen and confirmed backup." });
-        expect((await deps.audit.listByAlert(alertId)).some((e) => e.action === "status_change" && e.userId === officer.id)).toBe(true);
+        expect((await deps.audit.listByAlert(alertId)).some((e) => e.action === "status_change" && e.userId === responder.id)).toBe(true);
         expect((await routingTasks.findOpen()).some((t) => t.id === taskId)).toBe(false);
         await expect(plan.execute(officer, { taskId, now })).rejects.toThrow("done");
         await tx.update(alerts).set({ status: "closed" }).where(eq(alerts.id, alertId));

@@ -8,9 +8,23 @@ type UserRow = typeof users.$inferSelect;
 type RoleRow = typeof userRoles.$inferSelect;
 
 const toGrant = (row: RoleRow): RoleGrant | null => {
-  if (row.role === "municipality_officer") return row.municipalityId ? { role: row.role, municipalityId: row.municipalityId } : null;
-  return { role: row.role, municipalityId: null };
+  switch (row.role) {
+    case "municipality_officer":
+      return row.municipalityId ? { role: row.role, municipalityId: row.municipalityId } : null;
+    case "dispatcher":
+      return row.organisationId ? { role: row.role, municipalityId: null, organisationId: row.organisationId } : null;
+    case "responder":
+      return row.teamId ? { role: row.role, municipalityId: null, teamId: row.teamId } : null;
+    default:
+      return { role: row.role, municipalityId: null };
+  }
 };
+
+const toRoleRow = (userId: string, g: RoleGrant) => ({
+  userId, role: g.role, municipalityId: g.municipalityId,
+  organisationId: g.role === "dispatcher" ? g.organisationId : null,
+  teamId: g.role === "responder" ? g.teamId : null,
+});
 
 export class PostgresUserRepository implements UserRepository {
   constructor(private readonly db: Db) {}
@@ -28,7 +42,7 @@ export class PostgresUserRepository implements UserRepository {
     await this.db.transaction(async (tx) => {
       await tx.insert(users).values({ id: user.id, name: user.name, email: user.email, organisation: user.organisation });
       if (user.grants.length > 0)
-        await tx.insert(userRoles).values(user.grants.map((g) => ({ userId: user.id, role: g.role, municipalityId: g.municipalityId })));
+        await tx.insert(userRoles).values(user.grants.map((g) => toRoleRow(user.id, g)));
     });
   }
 
@@ -49,6 +63,6 @@ export class PostgresUserRepository implements UserRepository {
   }
 
   async addGrant(userId: string, grant: RoleGrant) {
-    await this.db.insert(userRoles).values({ userId, role: grant.role, municipalityId: grant.municipalityId }).onConflictDoNothing();
+    await this.db.insert(userRoles).values(toRoleRow(userId, grant)).onConflictDoNothing();
   }
 }

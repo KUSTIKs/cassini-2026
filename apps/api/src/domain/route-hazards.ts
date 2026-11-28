@@ -40,7 +40,9 @@ export function rerouteReason(route: TaskRoute, selection: RouteHazardSelection)
   const before = new Set(route.avoidedSignalIds);
   const added = selection.signals.filter((s) => !before.has(s.id));
   const removed = route.avoidedSignalIds.filter((id) => !selection.signals.some((s) => s.id === id));
-  if (added.length === 0 && removed.length === 0) return null;
+  if (added.length === 0 && removed.length === 0) {
+    return route.basis === selection.basis ? null : `Flood information changed from ${route.basis} to ${selection.basis}`;
+  }
 
   const labels = (list: HazardSignal[]) => [...new Set(list.map((s) => s.provenance.label))].join("; ");
   if (selection.signals.length === 0) return "Flood areas no longer active; route no longer avoids them";
