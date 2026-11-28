@@ -1,5 +1,9 @@
 import { taskAccess, type User } from "../../domain/access.js";
-import { teamById } from "../../domain/response.js";
+import { streetOf } from "../../domain/address.js";
+import { distanceMeters } from "../../domain/geo.js";
+import { baseOf, teamById } from "../../domain/response.js";
+import { teamsOf } from "../../domain/access.js";
+import type { AlertRepository } from "../ports/out/alert-repository.js";
 import type { TaskEvent } from "../../domain/task.js";
 import type { ListOpenTasks, OpenTaskView } from "../ports/in/list-open-tasks.js";
 import type { AuditRepository } from "../ports/out/audit-repository.js";
@@ -11,6 +15,8 @@ import type { IdGenerator } from "../ports/out/runtime.js";
 import type { TaskRepository } from "../ports/out/task-repository.js";
 
 type Deps = {
+  /** Device and time left come from the alert's ranked list; optional so older tests can omit it. */
+  alerts?: AlertRepository;
   routing: RoutingTaskRepository;
   tasks: TaskRepository;
   directory: DirectoryRepository;
@@ -45,6 +51,13 @@ export class ListOpenTasksUseCase implements ListOpenTasks {
         if (e.kind !== "position") lastByTask.set(e.taskId, e);
 
     const now = await this.deps.clock();
+    const alerts = new Map(await Promise.all([...new Set(visible.map((v) => v.task.alertId))].map(async (id) => [id, await this.deps.alerts?.get(id) ?? null] as const)));
+    const myBase = teamsOf(actor).map((id) => teamById(dir, id)).map((t) => (t ? baseOf(dir, t) : null)).find((b) => b !== null) ?? null;
+    // Streets for the whole queue in one read per municipality (names are not used here).
+    const streets = new Map<string, string>();
+    for (const municipalityId of new Set(visible.map((v) => v.task.municipalityId)))
+      for (const r of await this.deps.register.getPeople(municipalityId, visible.filter((v) => v.task.municipalityId === municipalityId).map((v) => v.task.personId)))
+        streets.set(r.id, streetOf(r.address));
     const views = await Promise.all(visible.map(async ({ task, access }): Promise<OpenTaskView> => {
       let person: OpenTaskView["person"] = null;
       if (access.details) {
@@ -54,11 +67,19 @@ export class ListOpenTasksUseCase implements ListOpenTasks {
           await this.deps.audit.append({ id: this.deps.newId(), at: now, userId: actor.id, action: "view_person", alertId: task.alertId, personId: task.personId });
         }
       }
+      const entry = alerts.get(task.alertId)?.people.find((p) => p.personId === task.personId);
+      const destination = await this.deps.people.findLocation(task.personId);
       return {
+        summary: {
+          street: streets.get(task.personId) ?? null,
+          device: entry?.device ?? null,
+          hoursLeft: entry?.hoursLeft ?? null,
+          distanceM: myBase && destination ? Math.round(distanceMeters(myBase.location, { lng: destination[0], lat: destination[1] })) : null,
+        },
         task: routes.get(task.id)!,
         response: { task, teamName: teamById(dir, task.teamId)?.name ?? null, lastEvent: lastByTask.get(task.id) ?? null },
         access,
-        destination: await this.deps.people.findLocation(task.personId),
+        destination,
         person,
       };
     }));

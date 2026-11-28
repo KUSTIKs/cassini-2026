@@ -62,6 +62,7 @@ export const taskRoutes = (deps: CrewRoutingDeps) =>
       const crewId = c.req.query("crewId");
       const views = await deps.listOpenTasks.execute(c.get("actor"), crewId ? { crewId } : {});
       return c.json(OpenTasksResponse.parse({ tasks: views.map((v) => ({
+        summary: v.summary,
         task: toTaskDto(v.task),
         response: toTaskSummary(v.response.task, { teamName: v.response.teamName, lastEvent: v.response.lastEvent }),
         access: v.access, destination: v.destination, person: v.person,

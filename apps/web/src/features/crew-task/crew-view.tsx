@@ -10,7 +10,7 @@ import { when } from "@/features/alert/labels";
 import { recheckRoutesAction, routeTaskAction } from "./actions";
 import { CrewMap } from "./crew-map";
 import styles from "./crew.module.css";
-import { BRING_LABEL, RESPONSE_STATE_LABEL, taskLabel } from "./response-labels";
+import { BRING_LABEL, RESPONSE_STATE_LABEL, taskContext, taskLabel } from "./response-labels";
 import { routeIsCurrent } from "./route-current";
 import { TaskActions } from "./TaskActions";
 import { TaskQueue } from "./TaskQueue";
@@ -30,6 +30,10 @@ type Props = {
   baseNames: Record<string, string>;
   /** "Your team: …" for responders; null for coordinators. */
   heading: string | null;
+  /** One line saying what this person does here. */
+  guide: string;
+  /** Link to the same queue as a board. */
+  boardHref: string;
 };
 
 const BASIS_LABEL: Record<NonNullable<TaskResponse["route"]>["basis"], string> = {
@@ -39,7 +43,7 @@ const BASIS_LABEL: Record<NonNullable<TaskResponse["route"]>["basis"], string> =
 };
 
 /** Flow 4 response console: grouped queue, the selected task with what this person may do, its timeline, the map. */
-export const CrewView = ({ now, municipalityId, initialTasks, hazards, substations, municipalities, selectedTaskId, teams, baseNames, heading }: Props) => {
+export const CrewView = ({ now, municipalityId, initialTasks, hazards, substations, municipalities, selectedTaskId, teams, baseNames, heading, guide, boardHref }: Props) => {
   const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -108,8 +112,13 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
             {heading ? `${tasks.filter((t) => t.access.progress).length} with your team · ` : ""}
             {tasks.filter((t) => t.response.state === "open").length} open · Flood information as of {when(now)}.
           </p>
+          <p className={styles.guide}>{guide}</p>
         </div>
         <div className={styles.controls}>
+          <nav className={styles.viewSwitch} aria-label="View">
+            <Link href="#" aria-current="page">List</Link>
+            <Link href={boardHref}>Board</Link>
+          </nav>
           {municipalities.length > 1 && (
             <select aria-label="Municipality" value={municipalityId} disabled={pending} onChange={(e) => router.push(`/crew?municipality=${encodeURIComponent(e.target.value)}`)}>
               {municipalities.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -139,7 +148,7 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
         </div>
 
         <section className={styles.sheet} aria-label="Task">
-          <TaskQueue tasks={tasks} selectedId={selectedId} onSelect={setSelectedId} />
+          <TaskQueue tasks={tasks} selectedId={selectedId} onSelect={setSelectedId} now={now} />
           {!selected && <p className={styles.note}>Select a task.</p>}
           {selected && (
             <>
@@ -147,13 +156,14 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
                 <h2>{taskLabel(selected)}</h2>
                 <Badge tone={selected.response.state === "done" ? "success" : "neutral"}>{RESPONSE_STATE_LABEL[selected.response.state]}</Badge>
               </div>
+              {taskContext(selected) && <p className={styles.rowContext}>{taskContext(selected)}</p>}
               <p className={styles.note}>
                 {selected.response.teamName ? `With ${selected.response.teamName}` : selected.response.state === "open" ? "No team yet" : "Team not recorded"}
                 {selected.response.lastEvent?.text ? ` · ${selected.response.lastEvent.text}` : ""}
               </p>
               {selected.response.escalation && (
                 <p className={styles.escalation}>
-                  Cut off: {selected.response.escalation.reason}. Needs a team with a boat.
+                  Cut off: {selected.response.escalation.reason}. {selected.response.state === "open" ? "Needs a team with a boat." : "Handled by boat."}
                 </p>
               )}
               {selected.person ? (

@@ -457,6 +457,13 @@ export type TaskAccess = z.infer<typeof TaskAccess>;
 
 /** One task in a team's queue: the route, the response state, and what this viewer may do. */
 export const QueueTask = z.object({
+  /** Enough to choose a task before the team may see who it is: street (no number), device, time left, distance. */
+  summary: z.object({
+    street: z.string().nullable(),
+    device: z.enum(["ventilator", "oxygen_concentrator", "other"]).nullable(),
+    hoursLeft: z.number().nullable(),
+    distanceM: z.number().nullable(),
+  }),
   task: Task,
   response: TaskSummary,
   access: TaskAccess,

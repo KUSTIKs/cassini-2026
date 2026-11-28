@@ -26,7 +26,7 @@ export const Sidebar = ({ user }: { user: UserSummary | null }) => (
         <>
           <NavLink href="/incidents" activePaths={["/alerts"]} icon={<AlertIcon />}>Incidents</NavLink>
           <NavLink href="/municipalities" icon={<TownIcon />}>{navLabel(user)}</NavLink>
-          <NavLink href="/crew" icon={<MapIcon />}>Response tasks</NavLink>
+          {!(user && isOfficerOnly(user)) && <NavLink href="/crew" icon={<MapIcon />}>Response tasks</NavLink>}
           <NavLink href="/organisations" icon={<BoltIcon />}>Teams and bases</NavLink>
         </>
       )}

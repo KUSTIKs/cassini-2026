@@ -7,11 +7,21 @@ import { CrewLiveRefresh } from "@/features/crew-task/CrewLiveRefresh";
 import { CrewView } from "@/features/crew-task/crew-view";
 import styles from "@/features/crew-task/crew.module.css";
 import { api } from "@/lib/api-client";
+import { redirect } from "next/navigation";
+import { TaskBoard } from "@/features/crew-task/TaskBoard";
 import { getCurrentUser } from "@/lib/current-user";
+import { isOfficerOnly } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tasks" };
-type Props = { searchParams: Promise<{ crew?: string; municipality?: string; task?: string }> };
+type Props = { searchParams: Promise<{ crew?: string; municipality?: string; task?: string; view?: string }> };
+
+/** One line per role: what you do on this screen. */
+const GUIDE = {
+  responder: "Take an open task near you, then update it as you go: On the way, On scene, Done. Can't get there? Hand it to water rescue.",
+  dispatcher: "Assign each open task to a team. Cut-off people need a team with a boat.",
+  coordinator: "Every team's work in the region. Names stay with the team that has the task.",
+} as const;
 
 const Message = ({ title, text, error = false }: { title: string; text: string; error?: boolean }) => (
   <>
@@ -24,9 +34,12 @@ const Message = ({ title, text, error = false }: { title: string; text: string; 
 
 /** The response queue. What each person sees and can do comes from the API's task policy. */
 const CrewPageContent = async ({ searchParams }: Props) => {
-  const { crew = "all", municipality, task } = await searchParams;
-  const [open, towns, replay, directory, me] = await Promise.all([
-    api.openTasks(crew === "all" ? undefined : crew), api.listMunicipalities(), api.replay(), api.directory(), getCurrentUser(),
+  const { crew = "all", municipality, task, view } = await searchParams;
+  const me = await getCurrentUser();
+  // Officers follow the response on their alert page; this screen is for the teams.
+  if (me.ok && isOfficerOnly(me.data.user)) redirect("/incidents");
+  const [open, towns, replay, directory] = await Promise.all([
+    api.openTasks(crew === "all" ? undefined : crew), api.listMunicipalities(), api.replay(), api.directory(),
   ]);
   if (!open.ok) return <Message title="Tasks unavailable" text={open.error.message} error />;
   if (!replay.ok) return <Message title="Demo time unavailable" text={replay.error.message} error />;
@@ -46,9 +59,21 @@ const CrewPageContent = async ({ searchParams }: Props) => {
   const covering = orgs.filter((o) => o.coverage === "region" || o.coverage.includes(municipalityId));
   const baseNames = Object.fromEntries(orgs.flatMap((o) => o.teams.map((t) => [t.id, o.facilities.find((f) => f.id === t.baseFacilityId)?.name ?? "the team's base"])));
   const myTeams = me.ok ? me.data.user.roles.flatMap((r) => (r.role === "responder" && r.scopeName ? [r.scopeName] : [])) : [];
+  const roles = me.ok ? me.data.user.roles.map((r) => r.role) : [];
+  const guide = roles.includes("dispatcher") ? GUIDE.dispatcher : roles.includes("responder") ? GUIDE.responder : GUIDE.coordinator;
+  const listHref = (taskId?: string) => `/crew?${new URLSearchParams({ municipality: municipalityId, ...(taskId ? { task: taskId } : {}) })}`;
   const municipalities = [...new Set(open.data.tasks.map((v) => v.task.municipalityId))].map((id) => ({
     id, name: towns.ok ? towns.data.items.find((m) => m.id === id)?.name ?? "Municipality" : "Municipality",
   }));
+
+  if (view === "board")
+    return (
+      <>
+        <PageHeader crumbs={[{ label: "Tasks", href: listHref() }, { label: "Board" }]} actions={<ButtonLink href={listHref()} size="sm">List and map</ButtonLink>} />
+        <div className={styles.top}><div><h1>{myTeams.length ? `Your team: ${myTeams.join(", ")}` : "Response tasks"}</h1><p className={styles.guide}>{guide}</p></div></div>
+        <TaskBoard tasks={open.data.tasks.filter((v) => v.task.municipalityId === municipalityId)} now={now} hrefFor={listHref} />
+      </>
+    );
 
   return (
     <>
@@ -65,6 +90,8 @@ const CrewPageContent = async ({ searchParams }: Props) => {
         teams={covering.flatMap((o) => o.teams)}
         baseNames={baseNames}
         heading={myTeams.length ? `Your team: ${myTeams.join(", ")}` : null}
+        guide={guide}
+        boardHref={`/crew?${new URLSearchParams({ municipality: municipalityId, view: "board" })}`}
       />
     </>
   );

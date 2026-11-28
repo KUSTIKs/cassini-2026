@@ -73,3 +73,9 @@
 .timeline li { display: grid; gap: 1px; font-size: var(--fs-sm); padding-left: 10px; border-left: 2px solid var(--border); }
 .timeline li[data-kind="escalated"] { border-left-color: var(--water); }
 .timeline li[data-kind="assigned"] { border-left-color: var(--accent); }
+.rowNeeds { font-weight: var(--fw-normal); color: var(--text-muted); }
+.rowContext { font-size: var(--fs-sm); color: var(--text-muted); }
+.guide { margin-top: 6px; font-size: var(--fs-sm); color: var(--text); }
+.viewSwitch { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }
+.viewSwitch a { padding: 0 12px; height: var(--control); display: inline-flex; align-items: center; font-size: var(--fs-sm); color: var(--text-muted); }
+.viewSwitch a[aria-current="page"] { background: var(--surface-sunken); color: var(--text); font-weight: var(--fw-medium); }
