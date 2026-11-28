@@ -6,7 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 import styles from "./crew.module.css";
 
-export type MapTask = { task: TaskResponse; destination: LonLat | null };
+export type MapTask = { task: TaskResponse; destination: LonLat | null; person?: { fullName: string } | null };
 
 type Props = {
   hazards: RouteHazardsResponse;
@@ -119,7 +119,7 @@ function addLayers(map: MapLibreMap) {
     type: "symbol",
     source: "substations",
     filter: ["!=", ["get", "status"], "dry"],
-    layout: { "text-field": ["get", "label"], "text-size": 10, "text-offset": [0, -1.3], "text-anchor": "bottom" },
+    layout: { "text-font": ["Noto Sans Regular"], "text-field": ["get", "label"], "text-size": 10, "text-offset": [0, -1.3], "text-anchor": "bottom" },
     paint: { "text-color": "#92400e", "text-halo-color": "#fff", "text-halo-width": 1.5 },
   });
   map.addLayer({
@@ -173,7 +173,7 @@ function addLayers(map: MapLibreMap) {
     id: "people-label",
     type: "symbol",
     source: "people",
-    layout: { "text-field": ["get", "label"], "text-size": 11, "text-offset": [0, 1.4], "text-anchor": "top" },
+    layout: { "text-font": ["Noto Sans Regular"], "text-field": ["get", "label"], "text-size": 11, "text-offset": [0, 1.4], "text-anchor": "top" },
     paint: { "text-color": "#0f172a", "text-halo-color": "#fff", "text-halo-width": 1.5 },
   });
 }
@@ -211,13 +211,13 @@ function render(map: MapLibreMap, { hazards, substations, tasks, selectedId }: O
   set("start", route ? [{ type: "Feature", geometry: { type: "Point", coordinates: route.from }, properties: {} }] : []);
   set(
     "people",
-    tasks.flatMap(({ task, destination }) =>
+    tasks.flatMap(({ task, destination, person }, index) =>
       destination
         ? [
             {
               type: "Feature" as const,
               geometry: { type: "Point" as const, coordinates: destination },
-              properties: { taskId: task.id, label: task.id, selected: task.id === selectedId, inWater: !!task.route?.destinationInHazard },
+              properties: { taskId: task.id, label: person?.fullName ?? `Task ${index + 1}`, selected: task.id === selectedId, inWater: !!task.route?.destinationInHazard },
             },
           ]
         : [],

@@ -264,7 +264,10 @@ The shared queue contains unassigned jobs; specific crew assignment is not imple
 Names, address and phone are returned only for authorized municipality officers on active alerts and access is logged.
 Closed alerts and completed tasks disappear from the queue. The person panel links directly to its crew task.
 
-The crew view still has its own date selector; connecting it to the shared replay clock is the next step.
+The crew page now lives inside the shared app shell, with sidebar, breadcrumbs and replay controls.
+It uses the shared replay clock for map layers and routing submissions; URL dates cannot override it.
+After changing flood information, use **Recheck routes** to update existing routes. A selected route whose
+avoided signals differ from the current map is marked for review. Desktop uses a task/map split, mobile stacks them.
 The offline router falls back to a labeled schematic route for unrecorded destinations; live road routing needs ORS.
 Routing types/ports live in `domain/routing-task.ts` and `ports/out/routing-task-repository.ts`; the Postgres
 adapter maps mayor `open` tasks to the routing model and keeps the original task status and supplies intact.
