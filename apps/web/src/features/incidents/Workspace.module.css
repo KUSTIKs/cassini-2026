@@ -3,7 +3,13 @@
 .intro p { margin-top: 6px; }
 .muted { color: var(--text-muted); font-size: var(--fs-sm); }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 24px; }
-.metrics a { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+.metrics a, .metrics > div { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+.outreachMetrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.outreachMetrics dt { color: var(--text-muted); font-size: var(--fs-sm); }
+.outreachMetrics dd { margin: 4px 0 0; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; font-weight: var(--fw-semibold); }
+.nextStep { display: grid; gap: 12px; }
+.nextStep h3 { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.nextStep > a { justify-self: start; }
 .metrics a:hover { background: var(--surface-hover); }
 .metrics strong { display: block; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
 .metrics span { color: var(--text-muted); font-size: var(--fs-sm); }
