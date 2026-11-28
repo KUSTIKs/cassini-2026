@@ -1,5 +1,5 @@
 import {
-  type ApiError,
+  type ApiError, SetTaskProgressRequest, TaskProgressResponse,
   CrewSubstationsQuery,
   CrewSubstationsResponse,
   OpenTasksResponse,
@@ -12,6 +12,7 @@ import {
 } from "@firstreach/contracts";
 import { type Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { SetTaskProgress } from "../../../../application/ports/in/set-task-progress.js";
 import type { GetRouteHazards } from "../../../../application/ports/in/get-route-hazards.js";
 import type { ListCrewSubstations } from "../../../../application/ports/in/list-crew-substations.js";
 import type { ListOpenTasks } from "../../../../application/ports/in/list-open-tasks.js";
@@ -22,10 +23,11 @@ import type { RouteHazardSelection } from "../../../../domain/route-hazards.js";
 import type { Task } from "../../../../domain/routing-task.js";
 import type { AppEnv } from "../auth.js";
 import { BadRequestError, handleError } from "../errors.js";
-import { parseWith } from "../validate.js";
+import { Id, parseWith } from "../validate.js";
 
 export type CrewRoutingDeps = {
   planTaskRoute: PlanTaskRoute;
+  setTaskProgress?: SetTaskProgress;
   rerouteOpenTasks: RerouteOpenTasks;
   listOpenTasks: ListOpenTasks;
   getRouteHazards: GetRouteHazards;
@@ -42,12 +44,19 @@ export const taskRoutes = (deps: CrewRoutingDeps) =>
     .get("/tasks/open", async (c) => {
       const crewId = c.req.query("crewId");
       const views = await deps.listOpenTasks.execute(c.get("actor"), crewId ? { crewId } : {});
-      return c.json(OpenTasksResponse.parse({ tasks: views.map((v) => ({ task: toTaskDto(v.task), destination: v.destination, person: v.person })) }));
+      return c.json(OpenTasksResponse.parse({ tasks: views.map((v) => ({ task: toTaskDto(v.task), destination: v.destination, person: v.person, canUpdate: v.canUpdate })) }));
     })
     .post("/tasks/reroute", async (c) => {
       const { now, municipalityId } = parseWith(RerouteOpenTasksRequest, await readJson(c));
       const result = await deps.rerouteOpenTasks.execute(c.get("actor"), { now: new Date(now), municipalityId });
       return c.json(RerouteOpenTasksResponse.parse(result));
+    })
+    .post("/tasks/:id/progress", async (c) => {
+      if (!deps.setTaskProgress) return c.notFound();
+      const body = parseWith(SetTaskProgressRequest, await readJson(c));
+      const task = await deps.setTaskProgress.execute(c.get("actor"), { taskId: parseWith(Id, c.req.param("id")), ...body });
+      return c.json(TaskProgressResponse.parse({ id: task.id, state: task.state,
+        completionNote: task.completionNote ?? null, completedAt: task.completedAt?.toISOString() ?? null }));
     })
     .post("/tasks/:id/route", async (c) => {
       const body = parseWith(PlanTaskRouteRequest, await readJson(c));

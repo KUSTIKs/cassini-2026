@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  IncidentList, ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
+  TaskProgressResponse, IncidentList, ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
 } from "@firstreach/contracts";
 import type { z } from "zod";
 import { readSessionToken } from "./session";
@@ -73,6 +73,7 @@ export const api = {
   setContactStatus: (alertId: string, personId: string, body: SetContactStatusRequest) =>
     request(`/alerts/${encodeURIComponent(alertId)}/people/${encodeURIComponent(personId)}/status`, json("POST", body), ContactUpdateResult),
   // crew routing (Flow 4, reroute in Flow 5)
+  setTaskProgress: (id: string, state: "en_route" | "done", note?: string) => request(`/tasks/${encodeURIComponent(id)}/progress`, json("POST", { state, note }), TaskProgressResponse),
   openTasks: (crewId?: string) => request(crewId ? `/tasks/open?${new URLSearchParams({ crewId })}` : "/tasks/open", {}, OpenTasksResponse),
   routeHazards: (now: string, municipalityId: string) =>
     request(`/route-hazards?${new URLSearchParams({ now, municipalityId })}`, {}, RouteHazardsResponse),

@@ -275,3 +275,11 @@ No schematic fallback is used. Old schematic routes are hidden and replaced by p
 Current OSM road data and provider ETAs are used; they do not reconstruct historical road conditions.
 Routing types/ports live in `domain/routing-task.ts` and `ports/out/routing-task-repository.ts`; the Postgres
 adapter maps mayor `open` tasks to the routing model and keeps the original task status and supplies intact.
+
+### Crew task completion
+
+The shared task supports `open → en_route → done` and direct completion when work was already performed.
+Completion requires a note (up to 500 characters), saved with completing user and simulated time.
+The state update and audit entry commit together under an expected-state guard. Completed jobs leave the
+crew queue, while the mayor sees their final result. A new request for help after completion creates a new
+task. Call-outcome history is independent of task progress. Apply migration 0007 before running.

@@ -19,8 +19,8 @@ export const groupByPerson = <T extends { personId: string }>(items: readonly T[
   return map;
 };
 
-export const openTaskByPerson = (tasks: readonly Task[]) =>
-  new Map(tasks.filter((t) => t.state !== "done").map((t) => [t.personId, t]));
+export const currentTaskByPerson = (tasks: readonly Task[]) =>
+  new Map([...tasks].sort((a, b) => Number(a.state !== "done") - Number(b.state !== "done") || a.updatedAt.getTime() - b.updatedAt.getTime()).map((t) => [t.personId, t]));
 
 export const countStates = (summaries: readonly ContactSummary[]): AlertCounters => {
   const counters: AlertCounters = { total: summaries.length, not_contacted: 0, reached_ok: 0, away: 0, needs_help: 0, not_reached: 0 };

@@ -140,6 +140,9 @@ export const tasks = pgTable(
     state: text("state", { enum: ["open", "en_route", "done"] }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    completionNote: text("completion_note"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    completedBy: uuid("completed_by"),
   },
   (t) => [index("tasks_alert").on(t.alertId)],
 );

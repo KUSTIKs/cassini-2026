@@ -1,7 +1,7 @@
 import type { AlertRepository } from "../../../application/ports/out/alert-repository.js";
 import type { AuditRepository } from "../../../application/ports/out/audit-repository.js";
 import type { ContactRepository } from "../../../application/ports/out/contact-repository.js";
-import type { TaskRepository } from "../../../application/ports/out/task-repository.js";
+import type { TaskTransition, TaskRepository } from "../../../application/ports/out/task-repository.js";
 import type { AuditEntry } from "../../../domain/audit.js";
 import type { ContactRecord } from "../../../domain/contact.js";
 import type { Task } from "../../../domain/task.js";
@@ -126,6 +126,15 @@ export class InMemoryContactRepository implements ContactRepository {
 
 export class InMemoryTaskRepository implements TaskRepository {
   readonly items = new Map<string, Task>();
+  async get(id: string) { return this.items.get(id) ?? null; }
+  async transition(expected: Task, change: TaskTransition) {
+    const current = this.items.get(expected.id);
+    if (!current || current.state !== expected.state) return null;
+    const updated: Task = { ...current, state: change.state, updatedAt: change.at,
+      ...(change.state === "done" ? { completionNote: change.note, completedAt: change.at, completedBy: change.by } : {}) };
+    this.items.set(current.id, updated);
+    return updated;
+  }
   async findOpen(alertId: string, personId: string) {
     return [...this.items.values()].find((t) => t.alertId === alertId && t.personId === personId && t.state !== "done") ?? null;
   }

@@ -68,7 +68,7 @@ export const toSignalSummary = (s: HazardSignal): SignalSummary => ({
 
 const toContact = (c: ContactSummary): ContactDto => ({ state: c.state, at: iso(c.at), bring: [...c.bring], attempts: c.attempts });
 const toTask = (t: Task | null): TaskSummary | null =>
-  t && { id: t.id, reason: t.reason, bring: [...t.bring], state: t.state, createdAt: t.createdAt.toISOString() };
+  t && { id: t.id, reason: t.reason, bring: [...t.bring], state: t.state, createdAt: t.createdAt.toISOString(), completionNote: t.completionNote ?? null, completedAt: iso(t.completedAt ?? null) };
 
 const toAlertPerson = (p: AlertPersonView) => ({
   personId: p.personId, rank: p.rank, substationRef: p.substationRef, device: p.device, backupHours: p.backupHours,
