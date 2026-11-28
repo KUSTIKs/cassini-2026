@@ -116,6 +116,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Postgres: mayor-to-crew task fl
         await tx.update(alerts).set({ status: "closed" }).where(eq(alerts.id, alertId));
         expect(await routingTasks.findById(door.task.id)).toBeNull();
         await tx.delete(alerts).where(eq(alerts.id, alertId));
+        expect((await coordination.get(alertId)).version).toBe(0);
         expect(await tx.select().from(taskRoutes).where(eq(taskRoutes.taskId, taskId))).toHaveLength(0);
         throw rollback;
       })).rejects.toBe(rollback);

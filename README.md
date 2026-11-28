@@ -75,7 +75,7 @@ the final access distance is shown separately. Road data is current OSM, not a r
 
 ## Completing crew tasks
 
-Use **Mark en route** when a crew starts, then enter a completion note and choose **Complete task**.
+After accepting an assignment, use **On the way**, **On scene**, then **Done…** and enter a completion note.
 The result records who completed it and the shared demo time. Completed jobs leave the crew queue and
 the incident's open-task count decreases. The mayor's list and person panel retain the completed result.
 Call outcomes remain their own history; completing a delivery does not rewrite what was said on the call.
@@ -100,5 +100,6 @@ so the receiving organisation/team must acknowledge and accept again. Every step
 Run `pnpm db:migrate` for migration 0009. Existing assigned jobs await explicit team acceptance; jobs already on the
 way/on scene can continue. Visible workspaces refresh every 15 seconds. Notifications and timed escalation remain
 follow-up work; this slice does not send external messages or infer that a forecast is a confirmed outage.
-Task updates require an authorized officer or regional admin and an active alert. Completion is terminal;
+Response updates require an authorised member or dispatcher of the assigned team and an active alert. Officers
+follow the result through their call list. Completion is terminal;
 retrying the same update is safe, and competing updates cannot reopen a completed job.
