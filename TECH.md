@@ -243,8 +243,10 @@ The demo is **2–3 minutes**: slide → alert → click 2 people → one task w
    The regional admin and municipality officers can control it; the grid operator can read its time.
    `DEMO_REPLAY=false` hides controls and disables seeking (off by default in production).
    Crew dispatch/routing and the grid view remain separate build items; those milestone buttons only select time.
-5. **Crew view and one route** (Flow 4).
-6. **GFM update** (Flow 5).
+5. **Crew view and one route** (Flow 4): shared queue, real road routing, persisted progress and completion
+   notes are built. Specific crew accounts/assignment, phone positioning and live mayor updates remain follow-ups.
+6. **GFM update** (Flow 5): observed water joins the forecast map and exposure calculation. Open crew screens
+   detect updates and recheck saved routes automatically, preserving the forecast exclusion zone.
 7. Report (Flow 7), grid view (Flow 6), SMS mock (Flow 8): only if time allows.
 
 ## 6. Open technical decisions
@@ -266,8 +268,12 @@ Closed alerts and completed tasks disappear from the queue. The person panel lin
 
 The crew page now lives inside the shared app shell, with sidebar, breadcrumbs and replay controls.
 It uses the shared replay clock for map layers and routing submissions; URL dates cannot override it.
-After changing flood information, use **Recheck routes** to update existing routes. A selected route whose
-avoided signals differ from the current map is marked for review. Desktop uses a task/map split, mobile stacks them.
+Visible crew screens refresh every 15 seconds and on focus/visibility changes, including when the queue is empty.
+When flood signals change, the screen rechecks saved routes automatically once per hazard picture; failed checks
+require an explicit **Recheck routes** retry. No background rerouting runs while the crew screen is closed.
+Outdated routes (including their distance/ETA and final-access lines) are hidden until recalculated. The banner
+reports updates and failures. Draft completion notes and the map viewport survive ordinary data refreshes.
+Desktop uses a task/map split, mobile stacks them.
 Road routing now defaults to Valhalla. Full forecast and observed areas are checked against each returned road
 geometry. Flooded road segments are excluded iteratively within public-service limits; routes that still intersect
 the original areas are rejected. A flooded destination is approached to a dry road endpoint when possible.

@@ -3,13 +3,14 @@
 import type { CrewSubstationsResponse, OpenTasksResponse, RouteHazardsResponse, TaskResponse } from "@firstreach/contracts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { when } from "@/features/alert/labels";
 import { routeTaskAction, recheckRoutesAction, setTaskProgressAction } from "./actions";
 import { CrewMap } from "./crew-map";
 import styles from "./crew.module.css";
+import { routeIsCurrent } from "./route-current";
 
 type Props = {
   now: string;
@@ -37,6 +38,7 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
   const [banner, setBanner] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [completionNote, setCompletionNote] = useState("");
+  const attemptedHazards = useRef(new Set<string>());
   useEffect(() => setCompletionNote(""), [selectedId]);
 
   useEffect(() => {
@@ -46,7 +48,8 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
 
   const selected = tasks.find((t) => t.task.id === selectedId) ?? null;
   const schematic = selected?.task.route?.provider === "fixture";
-  const route = schematic ? null : selected?.task.route ?? null;
+  const routeOutdated = !!selected?.task.route && !routeIsCurrent(selected.task.route, hazards);
+  const route = !routeOutdated ? selected?.task.route ?? null : null;
 
   const routeSelected = () => {
     if (!selected) return;
@@ -74,17 +77,30 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
     });
   };
 
-  const recheck = () => {
+  const recheck = useCallback(() => {
     setError(null);
+    setBanner("Flood information updated. Checking saved road routes…");
     startTransition(async () => {
       const res = await recheckRoutesAction(municipalityId);
-      if (!res.ok) return setError(res.error.message);
-      setBanner(`${res.data.rerouted.length} route${res.data.rerouted.length === 1 ? "" : "s"} updated, ${res.data.unchanged.length} unchanged${res.data.failed.length ? `, ${res.data.failed.length} could not be updated` : ""}.`);
+      if (!res.ok) {
+        setBanner(null);
+        return setError(`Routes could not be checked: ${res.error.message}. Use Recheck routes to retry.`);
+      }
+      setBanner(`${res.data.basis === "observed" ? "Satellite water added to the forecast flood zone. " : ""}${res.data.rerouted.length} route${res.data.rerouted.length === 1 ? "" : "s"} updated, ${res.data.unchanged.length} unchanged${res.data.failed.length ? `, ${res.data.failed.length} could not be updated` : ""}.`);
+      if (res.data.failed.length) setError(`Some road routes could not be updated: ${res.data.failed.map((f) => f.error).join("; ")}. Outdated routes are hidden. Use Recheck routes to retry.`);
       router.refresh();
     });
-  };
-  const routeOutdated = route && (route.avoidedSignalIds.length !== hazards.signals.length ||
-    hazards.signals.some((s) => !route.avoidedSignalIds.includes(s.id)));
+  }, [municipalityId, router]);
+
+  // One automatic attempt for each hazard picture. Failures stay visible until an explicit retry;
+  // polling and React Strict Mode must not cause repeated calls to the road provider.
+  const hazardKey = JSON.stringify([municipalityId, hazards.basis, hazards.signals.map((s) => s.id).sort()]);
+  useEffect(() => {
+    if (pending || attemptedHazards.current.has(hazardKey) ||
+      !tasks.some(({ task }) => task.route && !routeIsCurrent(task.route, hazards))) return;
+    attemptedHazards.current.add(hazardKey);
+    recheck();
+  }, [hazardKey, hazards, tasks, pending, recheck]);
 
   return (
     <div className={styles.screen}>
@@ -103,6 +119,7 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
           {banner}
         </p>
       )}
+      {error && <p role="alert" className={styles.error}>{error}</p>}
 
       <div className={styles.workspace}>
         <div className={styles.mapWrap}>
@@ -162,7 +179,7 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
               </div>
 
               {schematic && <p className={styles.warn}>This saved route is schematic. Plan a road route to replace it.</p>}
-              {routeOutdated && <p className={styles.warn}>Flood information changed. Recheck the route before setting off.</p>}
+              {routeOutdated && <p className={styles.warn}>Flood information changed. The previous route is hidden until it has been checked against the current flood areas.</p>}
               <Button variant="primary" className={styles.routeBtn} onClick={routeSelected} pending={pending}>
                 {route ? "Update road route" : "Plan road route"}
               </Button>
@@ -178,7 +195,6 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
                   <Button type="submit" pending={pending} disabled={!completionNote.trim()}>Complete task</Button>
                 </form>
               </section>}
-              {error && <p role="alert" className={styles.error}>{error}</p>}
 
               {route && (
                 <>

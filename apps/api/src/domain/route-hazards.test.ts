@@ -85,6 +85,11 @@ describe("rerouteReason", () => {
     expect(reason).toBe("Now also avoids label of gfm:s1-0915");
   });
 
+  it("rechecks changed forecast/observation metadata even when signal IDs match", () => {
+    expect(rerouteReason(route({}), { basis: "observed", signals: [{ ...forecast, stage: "observed" }] }))
+      .toBe("Flood information changed from forecast to observed");
+  });
+
   it("explains a replaced area", () => {
     const newer = signal({ id: "efas:opava-v2", stage: "forecast" });
     expect(rerouteReason(route({}), { basis: "forecast", signals: [newer] })).toMatch(/updated/);

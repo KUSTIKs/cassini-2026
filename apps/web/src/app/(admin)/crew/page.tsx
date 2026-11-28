@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CrewView } from "@/features/crew-task/crew-view";
+import { CrewLiveRefresh } from "@/features/crew-task/CrewLiveRefresh";
 import { api } from "@/lib/api-client";
 import styles from "@/features/crew-task/crew.module.css";
 
@@ -21,7 +22,7 @@ const Message = ({ title, text, error = false }: { title: string; text: string; 
   </>
 );
 
-const CrewPage = async ({ searchParams }: Props) => {
+const CrewPageContent = async ({ searchParams }: Props) => {
   const { crew = "all", municipality, task } = await searchParams;
   const [open, towns, replay] = await Promise.all([
     api.openTasks(crew === "all" ? undefined : crew), api.listMunicipalities(), api.replay(),
@@ -43,10 +44,12 @@ const CrewPage = async ({ searchParams }: Props) => {
   return (
     <>
       <PageHeader crumbs={[{ label: "Crew tasks" }, { label: municipalities.find((m) => m.id === municipalityId)?.name ?? "Municipality" }]} />
-      <CrewView now={now} selectedTaskId={task} municipalityId={municipalityId}
+      <CrewView key={municipalityId} now={now} selectedTaskId={task} municipalityId={municipalityId}
         initialTasks={open.data.tasks.filter((v) => v.task.municipalityId === municipalityId)}
         municipalities={municipalities} hazards={hazards.data} substations={substations.data.substations} />
     </>
   );
 };
-export default CrewPage;
+export default function CrewPage(props: Props) {
+  return <><CrewLiveRefresh /><CrewPageContent {...props} /></>;
+}
