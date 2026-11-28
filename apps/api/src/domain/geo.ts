@@ -53,3 +53,10 @@ export const distanceMeters = (a: LngLat, b: LngLat): number => {
 
 /** Broad-phase overlap for showing contextual hazard layers, not proof of exposure. */
 export const bboxesOverlap = (a: BBox, b: BBox) => a.west <= b.east && b.west <= a.east && a.south <= b.north && b.south <= a.north;
+
+// ---------- crew routing (Flow 4/5) ----------
+// Routes and hazard areas use plain GeoJSON types; their geometry maths lives in the routing adapters (turf).
+export type { LineString, MultiPolygon } from "geojson";
+
+/** [longitude, latitude] in WGS84, GeoJSON order. Same as `Position`; named for routing code. */
+export type LonLat = Position;

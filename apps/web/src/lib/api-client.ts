@@ -1,8 +1,6 @@
 import "server-only";
 import {
-  ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me,
-  MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList,
-  type CreateMunicipalityRequest, type SetContactStatusRequest,
+  ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
 } from "@firstreach/contracts";
 import type { z } from "zod";
 import { readSessionToken } from "./session";
@@ -73,4 +71,15 @@ export const api = {
     request(`/alerts/${encodeURIComponent(alertId)}/people/${encodeURIComponent(personId)}`, {}, AlertPersonDetail),
   setContactStatus: (alertId: string, personId: string, body: SetContactStatusRequest) =>
     request(`/alerts/${encodeURIComponent(alertId)}/people/${encodeURIComponent(personId)}/status`, json("POST", body), ContactUpdateResult),
+  // crew routing (Flow 4, reroute in Flow 5)
+  openTasks: (crewId: string) => request(`/tasks/open?${new URLSearchParams({ crewId })}`, {}, OpenTasksResponse),
+  routeHazards: (now: string, municipalityId: string) =>
+    request(`/route-hazards?${new URLSearchParams({ now, municipalityId })}`, {}, RouteHazardsResponse),
+  crewSubstations: (now: string, municipalityId: string) =>
+    request(`/crew/substations?${new URLSearchParams({ now, municipalityId })}`, {}, CrewSubstationsResponse),
+  /** Omit `from` in replay; the API uses the fixed crew start. */
+  planTaskRoute: (taskId: string, now: string, from?: LonLat) =>
+    request(`/tasks/${encodeURIComponent(taskId)}/route`, json("POST", from ? { now, from } : { now }), TaskResponse),
+  rerouteOpenTasks: (now: string, municipalityId: string) =>
+    request("/tasks/reroute", json("POST", { now, municipalityId }), RerouteOpenTasksResponse),
 };
