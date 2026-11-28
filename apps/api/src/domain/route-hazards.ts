@@ -36,6 +36,7 @@ const polygonsOf = (area: Area) => (area.type === "Polygon" ? [area.coordinates]
 
 /** Why an existing route must be replaced, or null if it already avoids exactly these signals. */
 export function rerouteReason(route: TaskRoute, selection: RouteHazardSelection): string | null {
+  if (route.provider === "fixture") return "Replaced schematic demo geometry with a road route";
   const before = new Set(route.avoidedSignalIds);
   const added = selection.signals.filter((s) => !before.has(s.id));
   const removed = route.avoidedSignalIds.filter((id) => !selection.signals.some((s) => s.id === id));

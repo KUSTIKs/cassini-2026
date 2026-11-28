@@ -197,11 +197,11 @@ function render(map: MapLibreMap, { hazards, substations, tasks, selectedId }: O
   set(
     "routes",
     tasks.flatMap(({ task }) =>
-      task.route ? [{ type: "Feature" as const, geometry: task.route.line, properties: { selected: task.id === selectedId } }] : [],
+      task.route && task.route.provider !== "fixture" ? [{ type: "Feature" as const, geometry: task.route.line, properties: { selected: task.id === selectedId } }] : [],
     ),
   );
   const selected = tasks.find((t) => t.task.id === selectedId);
-  const route = selected?.task.route;
+  const route = selected?.task.route?.provider === "fixture" ? null : selected?.task.route;
   set(
     "walk",
     route?.destinationInHazard
@@ -217,7 +217,7 @@ function render(map: MapLibreMap, { hazards, substations, tasks, selectedId }: O
             {
               type: "Feature" as const,
               geometry: { type: "Point" as const, coordinates: destination },
-              properties: { taskId: task.id, label: person?.fullName ?? `Task ${index + 1}`, selected: task.id === selectedId, inWater: !!task.route?.destinationInHazard },
+              properties: { taskId: task.id, label: person?.fullName ?? `Task ${index + 1}`, selected: task.id === selectedId, inWater: task.route?.provider !== "fixture" && !!task.route?.destinationInHazard },
             },
           ]
         : [],

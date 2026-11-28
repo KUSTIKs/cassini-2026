@@ -52,3 +52,20 @@ After pulling, run `pnpm db:migrate` for the route storage table. To run the dat
 set `TEST_DATABASE_URL` to a migrated test database and run
 `pnpm --filter @firstreach/api exec vitest run src/adapters/out/postgres/crew-tasks.integration.test.ts`.
 Its writes run in a transaction and roll back.
+
+
+## Road routing
+
+The default `ROUTING=valhalla` uses Valhalla's public OpenStreetMap road router, with no API key.
+`VALHALLA_BASE_URL` selects another Valhalla server (use your own instance for deployment).
+`ROUTING=ors` remains available with an ORS key. Recorded mode replays exact saved road requests and uses live
+Valhalla for cache misses. There is no schematic fallback in the running app; the grid adapter is only for tests.
+
+The adapter excludes flooded portions of candidate roads and checks every returned route against the full
+forecast and satellite polygons. If a detour crosses another flooded road, it retries with that road excluded too.
+Provider limits are handled with conservative exclusion shapes; a result is accepted only when it clears the
+original polygons. If the service is unavailable or no verified dry road approach is found, the UI shows an error.
+
+Old schematic routes are hidden on the map. **Plan road route** replaces one, or **Recheck routes** replaces all
+previously routed schematic tasks. A flooded destination gets a dry driving endpoint when one is reachable;
+the final access distance is shown separately. Road data is current OSM, not a reconstruction of 2024 roads.

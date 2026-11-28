@@ -19,7 +19,7 @@ import { PostgresAlertRepository } from "../adapters/out/postgres/alert-reposito
 import { PostgresAuditRepository, PostgresContactRepository, PostgresTaskRepository } from "../adapters/out/postgres/flow3-repositories.js";
 import { PostgresSignalRepository } from "../adapters/out/postgres/signal-repository.js";
 import { PostgresUserRepository } from "../adapters/out/postgres/user-repository.js";
-import { FixtureRoutingGateway } from "../adapters/out/routing/fixture-routing-gateway.js";
+import { ValhallaRoutingGateway } from "../adapters/out/routing/valhalla-routing-gateway.js";
 import { OpenRouteServiceRoutingGateway } from "../adapters/out/routing/openrouteservice-routing-gateway.js";
 import { RecordedRoutingGateway, type RecordedRoutes } from "../adapters/out/routing/recorded-routes.js";
 import type { RoutingGateway } from "../application/ports/out/routing-gateway.js";
@@ -120,12 +120,12 @@ export const buildContainer = (config: Config) => {
 
 export const createRoutingGateway = (routing: RoutingConfig): RoutingGateway => {
   switch (routing.kind) {
-    case "fixture":
-      return new FixtureRoutingGateway();
+    case "valhalla":
+      return new ValhallaRoutingGateway(routing);
     case "recorded": {
       const recorded = existsSync(routing.path) ? (JSON.parse(readFileSync(routing.path, "utf8")) as RecordedRoutes) : null;
-      if (!recorded) console.warn("ROUTING=recorded but no recorded routes yet (run pnpm routes:record); using the fixture router");
-      return new RecordedRoutingGateway(recorded, new FixtureRoutingGateway());
+      if (!recorded) console.warn("ROUTING=recorded but no recorded routes yet (run pnpm routes:record); using live road routing");
+      return new RecordedRoutingGateway(recorded, new ValhallaRoutingGateway());
     }
     case "ors":
       return new OpenRouteServiceRoutingGateway(routing);

@@ -249,7 +249,7 @@ The demo is **2–3 minutes**: slide → alert → click 2 people → one task w
 
 ## 6. Open technical decisions
 - [x] Map library: **MapLibre GL** with the keyless OpenFreeMap style (decided 28 Nov, `/crew`)
-- [x] Routing: OpenRouteService behind a `RoutingGateway` port, `ROUTING=ors`; offline fixture router for tests and the replay, `ROUTING=fixture` (decided 28 Nov). ORS key and live limits still [verify]
+- [x] Routing: live Valhalla/OSM roads by default (`ROUTING=valhalla`, no key); ORS is optional. The schematic grid router is test-only. Recorded cache misses use live road routing.
 - [x] Storage: Postgres + PostGIS (decided 28 Nov)
 - [x] One app, with what each user sees decided by their role (decided 28 Nov; see "Users, roles and sign-in")
 - [x] Where the GFM polygon comes from: EODC's public GFM STAC, no account needed (decided 28 Nov).
@@ -268,6 +268,10 @@ The crew page now lives inside the shared app shell, with sidebar, breadcrumbs a
 It uses the shared replay clock for map layers and routing submissions; URL dates cannot override it.
 After changing flood information, use **Recheck routes** to update existing routes. A selected route whose
 avoided signals differ from the current map is marked for review. Desktop uses a task/map split, mobile stacks them.
-The offline router falls back to a labeled schematic route for unrecorded destinations; live road routing needs ORS.
+Road routing now defaults to Valhalla. Full forecast and observed areas are checked against each returned road
+geometry. Flooded road segments are excluded iteratively within public-service limits; routes that still intersect
+the original areas are rejected. A flooded destination is approached to a dry road endpoint when possible.
+No schematic fallback is used. Old schematic routes are hidden and replaced by planning/rechecking.
+Current OSM road data and provider ETAs are used; they do not reconstruct historical road conditions.
 Routing types/ports live in `domain/routing-task.ts` and `ports/out/routing-task-repository.ts`; the Postgres
 adapter maps mayor `open` tasks to the routing model and keeps the original task status and supplies intact.

@@ -43,7 +43,8 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
   }, [initialTasks, selectedTaskId]);
 
   const selected = tasks.find((t) => t.task.id === selectedId) ?? null;
-  const route = selected?.task.route ?? null;
+  const schematic = selected?.task.route?.provider === "fixture";
+  const route = schematic ? null : selected?.task.route ?? null;
 
   const routeSelected = () => {
     if (!selected) return;
@@ -143,9 +144,10 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
                 ))}
               </div>
 
+              {schematic && <p className={styles.warn}>This saved route is schematic. Plan a road route to replace it.</p>}
               {routeOutdated && <p className={styles.warn}>Flood information changed. Recheck the route before setting off.</p>}
               <Button variant="primary" className={styles.routeBtn} onClick={routeSelected} pending={pending}>
-                {route ? "Update route" : "Plan route"}
+                {route ? "Update road route" : "Plan road route"}
               </Button>
               {error && <p className={styles.error}>{error}</p>}
 
@@ -162,14 +164,15 @@ export function CrewView({ now, municipalityId, initialTasks, hazards, substatio
                   <p className={styles.note}>{BASIS_LABEL[route.basis]}</p>
                   {route.destinationInHazard && (
                     <p className={styles.warn}>
-                      The address is inside the hazard area. The drive ends at the last dry point; about{" "}
-                      {Math.round(route.walkRemainingM ?? 0)} m remain on foot or by boat.
+                      The address is inside the hazard area. The drive ends at a dry road endpoint, about{" "}
+                      {Math.round(route.walkRemainingM ?? 0)} m from the registered location. Final access needs a separate plan.
                     </p>
                   )}
-                  {route.rerouteReason && <p className={styles.warn}>Route changed: {route.rerouteReason}</p>}
+                  {!route.destinationInHazard && route.walkRemainingM !== null && <p className={styles.note}>The drive ends on the nearest accessible road, about {Math.round(route.walkRemainingM)} m from the registered location.</p>}
+                {route.rerouteReason && <p className={styles.warn}>Route changed: {route.rerouteReason}</p>}
                   <p className={styles.note}>
                     Calculated {when(route.computedAt)}. Start: Krnov fire station (fixed for the demo).
-                    {route.provider === "fixture" ? " Offline schematic route, not on roads." : ` Route: ${route.provider}.`}
+                    {route.provider === "valhalla" ? " Road route: Valhalla / OpenStreetMap." : ` Route: ${route.provider}.`}
                   </p>
                 </>
               )}

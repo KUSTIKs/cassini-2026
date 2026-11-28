@@ -14,7 +14,7 @@ const findDataDir = (): string => {
 };
 
 export type RoutingConfig =
-  | { kind: "fixture" }
+  | { kind: "valhalla"; baseUrl?: string }
   | { kind: "recorded"; path: string }
   | { kind: "ors"; apiKey: string; baseUrl?: string; profile?: string };
 
@@ -36,8 +36,8 @@ export type Config = {
   /** Saved Overpass responses used when live OSM is unavailable. */
   substationSnapshots: Array<{ file: string; coverage: BBox }>;
   /**
-   * Crew routing: ROUTING=fixture (offline schematic, default), ROUTING=recorded (real ORS routes replayed
-   * offline, fixture for anything not recorded) or ROUTING=ors (live, needs ORS_API_KEY).
+   * Crew routing: ROUTING=valhalla (live roads, default), ROUTING=recorded (recorded roads with
+   * live Valhalla on a cache miss) or ROUTING=ors (live, needs ORS_API_KEY).
    */
   routing: RoutingConfig;
   /** Where crews start when the phone sends no position (replay). Default: Krnov fire station. */
@@ -86,8 +86,8 @@ export const loadConfig = (): Config => {
 };
 
 export const routingFromEnv = (env: NodeJS.ProcessEnv): RoutingConfig => {
-  const kind = env.ROUTING ?? "fixture";
-  if (kind === "fixture") return { kind };
+  const kind = env.ROUTING ?? "valhalla";
+  if (kind === "valhalla") return { kind, ...(env.VALHALLA_BASE_URL ? { baseUrl: env.VALHALLA_BASE_URL } : {}) };
   if (kind === "recorded") return { kind, path: recordedRoutesPath(env) };
   if (kind === "ors") {
     if (!env.ORS_API_KEY) throw new Error("ROUTING=ors needs ORS_API_KEY (see apps/api/.env.example)");
@@ -98,7 +98,7 @@ export const routingFromEnv = (env: NodeJS.ProcessEnv): RoutingConfig => {
       ...(env.ORS_PROFILE ? { profile: env.ORS_PROFILE } : {}),
     };
   }
-  throw new Error(`ROUTING must be "fixture", "recorded" or "ors", got "${kind}"`);
+  throw new Error(`ROUTING must be "valhalla", "recorded" or "ors", got "${kind}"`);
 };
 
 const parseLonLat = (value: string): LonLat => {
