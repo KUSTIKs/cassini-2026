@@ -62,7 +62,8 @@ export const PersonPanel = ({ alertId, person, municipalityName, closeHref, next
         <p className={styles.current}>Now: {STATE_LABEL[person.contact.state]}</p>
       )}
 
-      <OutcomeButtons alertId={alertId} personId={person.personId} nextHref={nextHref} doneHref={closeHref} attempts={person.contact.attempts} />
+      {/* Keyed by person: moving to the next person starts a clean form (no carried-over choice, items or note). */}
+      <OutcomeButtons key={person.personId} alertId={alertId} personId={person.personId} nextHref={nextHref} doneHref={closeHref} attempts={person.contact.attempts} />
 
       {person.history.length > 0 && (
         <details className={styles.history}>

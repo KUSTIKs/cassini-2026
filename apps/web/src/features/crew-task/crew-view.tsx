@@ -104,7 +104,10 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
       <header className={styles.top}>
         <div>
           <h1>{heading ?? "Response tasks"}</h1>
-          <p>{tasks.filter((t) => t.access.progress).length} with your team · {tasks.filter((t) => t.response.state === "open").length} open · Flood information as of {when(now)}.</p>
+          <p>
+            {heading ? `${tasks.filter((t) => t.access.progress).length} with your team · ` : ""}
+            {tasks.filter((t) => t.response.state === "open").length} open · Flood information as of {when(now)}.
+          </p>
         </div>
         <div className={styles.controls}>
           {municipalities.length > 1 && (
@@ -145,7 +148,7 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
                 <Badge tone={selected.response.state === "done" ? "success" : "neutral"}>{RESPONSE_STATE_LABEL[selected.response.state]}</Badge>
               </div>
               <p className={styles.note}>
-                {selected.response.teamName ? `With ${selected.response.teamName}` : "No team yet"}
+                {selected.response.teamName ? `With ${selected.response.teamName}` : selected.response.state === "open" ? "No team yet" : "Team not recorded"}
                 {selected.response.lastEvent?.text ? ` · ${selected.response.lastEvent.text}` : ""}
               </p>
               {selected.response.escalation && (
@@ -158,8 +161,12 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
                   {selected.person.address} · <a href={`tel:${selected.person.phone.replace(/\s/g, "")}`}>{selected.person.phone}</a> ·{" "}
                   <Link href={`/alerts/${selected.task.alertId}?person=${selected.task.personId}`}>Call details</Link>
                 </p>
-              ) : (
+              ) : heading ? (
                 <p className={styles.note}>Name and phone appear once your team has the task.</p>
+              ) : (
+                <p className={styles.note}>
+                  <Link href={`/alerts/${selected.task.alertId}?person=${selected.task.personId}`}>Open on the alert list</Link> to see who this is.
+                </p>
               )}
               <div className={styles.chips}>
                 {selected.task.bring.map((b) => <span key={b} className={styles.chip}>{BRING_LABEL[b] ?? b}</span>)}

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
+import { ContactIcon } from "./ContactIcon";
 import { recordOutcome } from "./actions";
 import { BRING_LABEL } from "./labels";
 import styles from "./OutcomeButtons.module.css";
@@ -60,8 +61,9 @@ export const OutcomeButtons = ({ alertId, personId, nextHref, doneHref, attempts
         {OUTCOMES.map((o) => (
           <button key={o.id} type="button" className={styles.outcome} data-outcome={o.id} disabled={pending}
             aria-pressed={o.id === "needs_help" ? helping : undefined} onClick={() => (o.id === "needs_help" ? setHelping(true) : save(o.id))}>
-            <kbd>{o.key}</kbd>
+            <ContactIcon state={o.id} />
             <span className={styles.label}>{o.label}</span>
+            <kbd>{o.key}</kbd>
             <span className={styles.hint}>{o.id === "not_reached" && attempts > 0 ? `${attempts} unanswered so far` : o.hint}</span>
           </button>
         ))}
