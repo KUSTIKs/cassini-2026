@@ -329,6 +329,8 @@ export type TaskRoute = z.infer<typeof TaskRoute>;
 
 export const Task = z.object({
   id: z.string(),
+  /** Access is checked against this municipality (the team's roles). */
+  municipalityId: z.string(),
   alertId: z.string(),
   personId: z.string(),
   crewId: z.string().nullable(),
@@ -348,8 +350,8 @@ export type PlanTaskRouteRequest = z.infer<typeof PlanTaskRouteRequest>;
 export const TaskResponse = Task;
 export type TaskResponse = Task;
 
-/** POST /tasks/reroute */
-export const RerouteOpenTasksRequest = z.object({ now: z.iso.datetime({ offset: true }) });
+/** POST /tasks/reroute: re-route this municipality's open tasks. */
+export const RerouteOpenTasksRequest = z.object({ now: z.iso.datetime({ offset: true }), municipalityId: z.string() });
 export type RerouteOpenTasksRequest = z.infer<typeof RerouteOpenTasksRequest>;
 
 export const RerouteOpenTasksResponse = z.object({
@@ -374,7 +376,10 @@ export const OpenTasksResponse = z.object({
 });
 export type OpenTasksResponse = z.infer<typeof OpenTasksResponse>;
 
-/** GET /route-hazards?now= : what routes avoid right now, for the crew map. */
+/** GET /route-hazards?now=&municipalityId= : what routes avoid right now, for the crew map. */
+export const RouteHazardsQuery = z.object({ now: z.iso.datetime({ offset: true }), municipalityId: z.string() });
+export type RouteHazardsQuery = z.infer<typeof RouteHazardsQuery>;
+
 export const RouteHazardsResponse = z.object({
   basis: RouteBasis,
   signals: z.array(
@@ -392,3 +397,21 @@ export const RouteHazardsResponse = z.object({
   ),
 });
 export type RouteHazardsResponse = z.infer<typeof RouteHazardsResponse>;
+
+/** GET /crew/substations?municipalityId=&now= : the municipality's substations and whether the flood reaches them. */
+export const CrewSubstationsQuery = RouteHazardsQuery;
+export const CrewSubstationsResponse = z.object({
+  substations: z.array(
+    z.object({
+      osmRef: z.string(),
+      name: z.string().nullable(),
+      voltagesKv: z.array(z.number()),
+      location: LngLat,
+      /** observed: water seen at it; forecast: inside the forecast zone; dry: neither. */
+      status: z.enum(["observed", "forecast", "dry"]),
+      expectedAt: z.iso.datetime().nullable(),
+      signalIds: z.array(z.string()),
+    }),
+  ),
+});
+export type CrewSubstationsResponse = z.infer<typeof CrewSubstationsResponse>;

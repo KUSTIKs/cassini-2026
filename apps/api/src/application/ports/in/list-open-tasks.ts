@@ -1,9 +1,10 @@
+import type { User } from "../../../domain/access.js";
 import type { LonLat } from "../../../domain/geo.js";
 import type { Task } from "../../../domain/task.js";
 
 export type OpenTaskView = { task: Task; destination: LonLat | null };
 
-/** Crew view: the crew's open tasks with where each person is. */
+/** Crew view: the crew's open tasks with where each person is, limited to municipalities the actor may view. */
 export interface ListOpenTasks {
-  execute(input: { crewId?: string }): Promise<OpenTaskView[]>;
+  execute(actor: User, input: { crewId?: string }): Promise<OpenTaskView[]>;
 }

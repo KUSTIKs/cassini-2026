@@ -1,3 +1,4 @@
+import type { User } from "../../../domain/access.js";
 import type { RouteBasis } from "../../../domain/task.js";
 
 export type RerouteOpenTasksResult = {
@@ -13,7 +14,7 @@ export type RerouteOpenTasksResult = {
   failed: { taskId: string; error: string }[];
 };
 
-/** Flow 5 step 3: when the hazard picture changes (e.g. observed water arrives), re-route open tasks. */
+/** Flow 5 step 3: when the hazard picture changes (e.g. observed water arrives), re-route a municipality's open tasks. */
 export interface RerouteOpenTasks {
-  execute(input: { now: Date }): Promise<RerouteOpenTasksResult>;
+  execute(actor: User, input: { now: Date; municipalityId: string }): Promise<RerouteOpenTasksResult>;
 }

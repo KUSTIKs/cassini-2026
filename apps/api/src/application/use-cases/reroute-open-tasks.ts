@@ -1,4 +1,6 @@
+import type { User } from "../../domain/access.js";
 import { rerouteReason, selectRouteHazards } from "../../domain/route-hazards.js";
+import { authorize } from "../authorize.js";
 import type { PlanTaskRoute } from "../ports/in/plan-task-route.js";
 import type { RerouteOpenTasks, RerouteOpenTasksResult } from "../ports/in/reroute-open-tasks.js";
 import type { SignalRepository } from "../ports/out/signal-repository.js";
@@ -16,11 +18,12 @@ export class RerouteOpenTasksUseCase implements RerouteOpenTasks {
     private readonly planTaskRoute: PlanTaskRoute,
   ) {}
 
-  async execute({ now }: { now: Date }): Promise<RerouteOpenTasksResult> {
+  async execute(actor: User, { now, municipalityId }: { now: Date; municipalityId: string }): Promise<RerouteOpenTasksResult> {
+    authorize(actor, "municipality.view", municipalityId);
     const selection = selectRouteHazards(await this.signals.list(), now);
     const result: RerouteOpenTasksResult = { basis: selection.basis, rerouted: [], unchanged: [], failed: [] };
 
-    for (const task of await this.tasks.findOpen()) {
+    for (const task of (await this.tasks.findOpen()).filter((t) => t.municipalityId === municipalityId)) {
       const before = task.route;
       if (!before) continue;
       const reason = rerouteReason(before, selection);
@@ -30,7 +33,7 @@ export class RerouteOpenTasksUseCase implements RerouteOpenTasks {
       }
       try {
         // Keep the crew's original start: in replay that's the fixed station, live it's the last phone fix.
-        const after = (await this.planTaskRoute.execute({ taskId: task.id, now, from: before.from, reason })).route!;
+        const after = (await this.planTaskRoute.execute(actor, { taskId: task.id, now, from: before.from, reason })).route!;
         result.rerouted.push({
           taskId: task.id,
           previousBasis: before.basis,

@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createHttpApp } from "../adapters/in/http/app.js";
 import { createSessionCodec } from "../adapters/in/http/session.js";
-import { InMemoryPersonLocationRepository, InMemoryTaskRepository } from "../adapters/out/memory/in-memory-routing-repositories.js";
+import { InMemoryPersonLocationRepository } from "../adapters/out/memory/in-memory-routing-repositories.js";
 import { krnovPersonLocations, krnovTasks } from "../adapters/out/memory/krnov-replay.js";
+import { ReplayTaskRepository } from "../adapters/out/memory/replay-task-repository.js";
 import { FallbackSubstationGateway } from "../adapters/out/osm/fallback-substation-gateway.js";
 import { NominatimAreaGateway } from "../adapters/out/osm/nominatim-area-gateway.js";
 import { OverpassSubstationGateway } from "../adapters/out/osm/overpass-substation-gateway.js";
@@ -24,6 +25,7 @@ import { GetAlertUseCase } from "../application/use-cases/get-alert.js";
 import { GetCurrentUserUseCase } from "../application/use-cases/get-current-user.js";
 import { GetMunicipalitySetupUseCase } from "../application/use-cases/get-municipality-setup.js";
 import { GetRouteHazardsUseCase } from "../application/use-cases/get-route-hazards.js";
+import { ListCrewSubstationsUseCase } from "../application/use-cases/list-crew-substations.js";
 import { ImportRegisterUseCase } from "../application/use-cases/import-register.js";
 import { ImportSubstationsUseCase } from "../application/use-cases/import-substations.js";
 import { ListAlertsUseCase } from "../application/use-cases/list-alerts.js";
@@ -63,8 +65,9 @@ export const buildContainer = (config: Config) => {
   const newId = () => randomUUID();
 
   // Crew routing (Flow 4/5): routes avoid the stored hazard signals (filled by POST /signals/run, Flow 2/5).
-  // Tasks and person locations are Krnov replay data in memory until Flow 3 stores tasks in Postgres.
-  const tasks = new InMemoryTaskRepository(krnovTasks());
+  // Tasks and person locations are Krnov replay data in memory until Flow 3 stores tasks in Postgres; the
+  // tasks attach to the "Krnov" municipality once an admin has created it.
+  const tasks = new ReplayTaskRepository(municipalities, krnovTasks);
   const people = new InMemoryPersonLocationRepository(krnovPersonLocations());
   const planTaskRoute = new PlanTaskRouteUseCase(tasks, people, signals, createRoutingGateway(config.routing), config.crewStart);
 
@@ -95,6 +98,7 @@ export const buildContainer = (config: Config) => {
       rerouteOpenTasks: new RerouteOpenTasksUseCase(tasks, signals, planTaskRoute),
       listOpenTasks: new ListOpenTasksUseCase(tasks, people),
       getRouteHazards: new GetRouteHazardsUseCase(signals),
+      listCrewSubstations: new ListCrewSubstationsUseCase(substations, signals),
     },
   });
 

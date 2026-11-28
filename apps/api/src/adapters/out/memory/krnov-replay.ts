@@ -27,8 +27,9 @@ export function krnovPersonLocations(): Record<string, LonLat> {
   };
 }
 
-export function krnovTasks(): Task[] {
-  const base = { alertId: "alert-krnov-2024-09", crewId: "crew-krnov-1", route: null };
+/** The replay tasks for the Krnov municipality with this id (see replay-task-repository.ts). */
+export function krnovTasks(municipalityId: string): Task[] {
+  const base = { municipalityId, alertId: "alert-krnov-2024-09", crewId: "crew-krnov-1", route: null };
   return [
     { ...base, id: "T-KRN-1", personId: "P-101", bring: ["generator"], state: "assigned" },
     { ...base, id: "T-KRN-2", personId: "P-102", bring: ["transport"], state: "assigned" },

@@ -1,6 +1,6 @@
 "use client";
 
-import type { LonLat, RouteHazardsResponse, TaskResponse } from "@firstreach/contracts";
+import type { CrewSubstationsResponse, LonLat, RouteHazardsResponse, TaskResponse } from "@firstreach/contracts";
 import type { FitBoundsOptions, GeoJSONSource, LngLatBoundsLike, Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
@@ -10,6 +10,8 @@ export type MapTask = { task: TaskResponse; destination: LonLat | null };
 
 type Props = {
   hazards: RouteHazardsResponse;
+  /** The municipality's substations (the team's import) with flood status from the API. */
+  substations: CrewSubstationsResponse["substations"];
   tasks: MapTask[];
   selectedId: string | null;
   onSelect: (taskId: string) => void;
@@ -29,12 +31,12 @@ const FIT: FitBoundsOptions = { padding: { top: 80, bottom: 90, left: 40, right:
 const lastFit = new WeakMap<MapLibreMap, LngLatBoundsLike>();
 
 /** MapLibre map for the crew: flood areas, the selected route, the last dry point and person pins. */
-export function CrewMap({ hazards, tasks, selectedId, onSelect }: Props) {
+export function CrewMap({ hazards, substations, tasks, selectedId, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const ready = useRef(false);
-  const latest = useRef({ hazards, tasks, selectedId });
-  latest.current = { hazards, tasks, selectedId };
+  const latest = useRef({ hazards, substations, tasks, selectedId });
+  latest.current = { hazards, substations, tasks, selectedId };
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -71,15 +73,15 @@ export function CrewMap({ hazards, tasks, selectedId, onSelect }: Props) {
   }, []);
 
   useEffect(() => {
-    if (mapRef.current && ready.current) render(mapRef.current, { hazards, tasks, selectedId }, false);
-  }, [hazards, tasks, selectedId]);
+    if (mapRef.current && ready.current) render(mapRef.current, { hazards, substations, tasks, selectedId }, false);
+  }, [hazards, substations, tasks, selectedId]);
 
   return <div ref={container} className={styles.map} aria-label="Crew map" />;
 }
 
 function addLayers(map: MapLibreMap) {
   const empty = { type: "FeatureCollection", features: [] } as FeatureCollection;
-  for (const id of ["hazards", "routes", "walk", "people", "start"]) map.addSource(id, { type: "geojson", data: empty });
+  for (const id of ["hazards", "substations", "routes", "walk", "people", "start"]) map.addSource(id, { type: "geojson", data: empty });
 
   map.addLayer({
     id: "hazards-fill",
@@ -99,6 +101,26 @@ function addLayers(map: MapLibreMap) {
       "line-width": 1.5,
       "line-dasharray": ["match", ["get", "stage"], "forecast", ["literal", [2, 2]], ["literal", [1, 0]]],
     },
+  });
+  // Substations: amber square when the flood reaches them (observed darker), grey when dry.
+  map.addLayer({
+    id: "substations",
+    type: "circle",
+    source: "substations",
+    paint: {
+      "circle-radius": 6,
+      "circle-color": ["match", ["get", "status"], "observed", "#b45309", "forecast", "#f59e0b", "#94a3b8"],
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 2,
+    },
+  });
+  map.addLayer({
+    id: "substations-label",
+    type: "symbol",
+    source: "substations",
+    filter: ["!=", ["get", "status"], "dry"],
+    layout: { "text-field": ["get", "label"], "text-size": 10, "text-offset": [0, -1.3], "text-anchor": "bottom" },
+    paint: { "text-color": "#92400e", "text-halo-color": "#fff", "text-halo-width": 1.5 },
   });
   map.addLayer({
     id: "routes-other",
@@ -156,13 +178,21 @@ function addLayers(map: MapLibreMap) {
   });
 }
 
-function render(map: MapLibreMap, { hazards, tasks, selectedId }: Omit<Props, "onSelect">, initial: boolean) {
+function render(map: MapLibreMap, { hazards, substations, tasks, selectedId }: Omit<Props, "onSelect">, initial: boolean) {
   const set = (id: string, features: Feature[]) =>
     (map.getSource(id) as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
 
   set(
     "hazards",
     hazards.signals.map((s) => ({ type: "Feature", geometry: s.area, properties: { stage: s.stage, label: s.label } })),
+  );
+  set(
+    "substations",
+    substations.map((s) => ({
+      type: "Feature" as const,
+      geometry: { type: "Point", coordinates: [s.location.lng, s.location.lat] },
+      properties: { status: s.status, label: s.name ? `${s.name} ${s.voltagesKv.join("/")} kV` : "Substation" },
+    })),
   );
   set(
     "routes",

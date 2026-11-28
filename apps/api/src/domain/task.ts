@@ -33,6 +33,8 @@ export type TaskRoute = {
 
 export type Task = {
   id: string;
+  /** The municipality the task belongs to: what access is checked against (domain/access.ts). */
+  municipalityId: string;
   alertId: string;
   personId: string;
   crewId: string | null;

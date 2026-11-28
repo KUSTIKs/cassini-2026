@@ -1,6 +1,8 @@
+import type { User } from "../../domain/access.js";
 import type { LonLat } from "../../domain/geo.js";
 import { combinedArea, selectRouteHazards } from "../../domain/route-hazards.js";
 import { isOpen, PersonLocationMissingError, TaskClosedError, TaskNotFoundError, type Task } from "../../domain/task.js";
+import { authorize } from "../authorize.js";
 import type { PlanTaskRoute, PlanTaskRouteInput } from "../ports/in/plan-task-route.js";
 import type { SignalRepository } from "../ports/out/signal-repository.js";
 import type { PersonLocationRepository } from "../ports/out/person-location-repository.js";
@@ -21,9 +23,10 @@ export class PlanTaskRouteUseCase implements PlanTaskRoute {
     private readonly defaultStart: LonLat,
   ) {}
 
-  async execute({ taskId, now, from, reason }: PlanTaskRouteInput): Promise<Task> {
+  async execute(actor: User, { taskId, now, from, reason }: PlanTaskRouteInput): Promise<Task> {
     const task = await this.tasks.findById(taskId);
     if (!task) throw new TaskNotFoundError(taskId);
+    authorize(actor, "municipality.view", task.municipalityId);
     if (!isOpen(task)) throw new TaskClosedError(taskId);
 
     const to = await this.people.findLocation(task.personId);

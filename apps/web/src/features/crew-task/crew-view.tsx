@@ -1,6 +1,6 @@
 "use client";
 
-import type { OpenTasksResponse, RouteHazardsResponse, TaskResponse } from "@firstreach/contracts";
+import type { CrewSubstationsResponse, OpenTasksResponse, RouteHazardsResponse, TaskResponse } from "@firstreach/contracts";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { routeTaskAction, satelliteUpdateAction } from "@/app/crew/actions";
@@ -11,8 +11,10 @@ import { CREW_REPLAY_STOPS } from "./replay";
 type Props = {
   now: string;
   crewId: string;
+  municipalityId: string;
   initialTasks: OpenTasksResponse["tasks"];
   hazards: RouteHazardsResponse;
+  substations: CrewSubstationsResponse["substations"];
 };
 
 const BRING_LABEL: Record<string, string> = { generator: "Generator", oxygen: "Spare oxygen", transport: "Transport" };
@@ -23,7 +25,7 @@ const BASIS_LABEL: Record<NonNullable<TaskResponse["route"]>["basis"], string> =
 };
 
 /** Flow 4 crew screen (mobile first): task card, Route button, map; Flow 5 reroute banner. */
-export function CrewView({ now, crewId, initialTasks, hazards }: Props) {
+export function CrewView({ now, crewId, municipalityId, initialTasks, hazards, substations }: Props) {
   const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
   const [selectedId, setSelectedId] = useState<string | null>(initialTasks[0]?.task.id ?? null);
@@ -50,7 +52,7 @@ export function CrewView({ now, crewId, initialTasks, hazards }: Props) {
     setError(null);
     startTransition(async () => {
       if (stopNow > now) {
-        const res = await satelliteUpdateAction(stopNow);
+        const res = await satelliteUpdateAction(stopNow, municipalityId);
         if (!res.ok) return setError(res.error.message);
         const n = res.data.rerouted.length;
         setBanner(
@@ -92,7 +94,7 @@ export function CrewView({ now, crewId, initialTasks, hazards }: Props) {
       )}
 
       <div className={styles.mapWrap}>
-        <CrewMap hazards={hazards} tasks={tasks} selectedId={selectedId} onSelect={setSelectedId} />
+        <CrewMap hazards={hazards} substations={substations} tasks={tasks} selectedId={selectedId} onSelect={setSelectedId} />
         <div className={styles.legend}>
           {hazards.signals.length === 0 && <div>No flood area active</div>}
           {hazards.signals.map((s) => (
@@ -102,6 +104,12 @@ export function CrewView({ now, crewId, initialTasks, hazards }: Props) {
               {s.euSpace === "copernicus" ? " · Copernicus" : ""}
             </div>
           ))}
+          {substations.length > 0 && (
+            <div>
+              <span className={`${styles.swatch} ${styles.swSubstation}`} />
+              Substations: {substations.filter((s) => s.status !== "dry").length} of {substations.length} in the flood zone
+            </div>
+          )}
 
         </div>
       </div>

@@ -1,3 +1,4 @@
+import type { User } from "../../../domain/access.js";
 import type { LonLat } from "../../../domain/geo.js";
 import type { Task } from "../../../domain/task.js";
 
@@ -11,7 +12,7 @@ export type PlanTaskRouteInput = {
   reason?: string;
 };
 
-/** Flow 4: route a crew to a task's person, avoiding the best-known flood area. */
+/** Flow 4: route a crew to a task's person, avoiding the best-known flood area. Needs view access to the task's municipality. */
 export interface PlanTaskRoute {
-  execute(input: PlanTaskRouteInput): Promise<Task>;
+  execute(actor: User, input: PlanTaskRouteInput): Promise<Task>;
 }

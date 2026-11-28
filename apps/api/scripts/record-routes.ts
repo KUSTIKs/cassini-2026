@@ -17,6 +17,10 @@ import { OpenRouteServiceRoutingGateway } from "../src/adapters/out/routing/open
 import { RecordingRoutingGateway, type RecordedRoutes } from "../src/adapters/out/routing/recorded-routes.js";
 import { PlanTaskRouteUseCase } from "../src/application/use-cases/plan-task-route.js";
 import { loadConfig, recordedRoutesPath, routingFromEnv } from "../src/composition/config.js";
+import type { User } from "../src/domain/access.js";
+
+/** Recording runs outside any session; a regional admin may view every municipality. */
+const RECORDER: User = { id: "route-recorder", name: "Route recorder", email: null, organisation: "script", grants: [{ role: "regional_admin", municipalityId: null }] };
 
 try { process.loadEnvFile(); } catch { /* optional */ }
 const routing = routingFromEnv({ ...process.env, ROUTING: "ors" });
@@ -30,7 +34,7 @@ await signals.upsert(await krnovReplaySignals());
 let failures = 0;
 
 for (const [stage, now] of [["forecast", REPLAY.crewsDispatched], ["observed", REPLAY.satelliteUpdate]] as const) {
-  const tasks = new InMemoryTaskRepository(krnovTasks());
+  const tasks = new InMemoryTaskRepository(krnovTasks("replay"));
   const plan = new PlanTaskRouteUseCase(
     tasks,
     new InMemoryPersonLocationRepository(krnovPersonLocations()),
@@ -40,7 +44,7 @@ for (const [stage, now] of [["forecast", REPLAY.crewsDispatched], ["observed", R
   );
   for (const task of await tasks.findOpen()) {
     try {
-      const r = (await plan.execute({ taskId: task.id, now })).route!;
+      const r = (await plan.execute(RECORDER, { taskId: task.id, now })).route!;
       const tail = r.destinationInHazard ? `, stops at last dry point, ${Math.round(r.walkRemainingM ?? 0)} m on foot/boat` : "";
       console.log(`✓ ${stage.padEnd(8)} ${task.id}: ${(r.distanceM / 1000).toFixed(2)} km, ${Math.round(r.durationS / 60)} min${tail}`);
     } catch (error) {

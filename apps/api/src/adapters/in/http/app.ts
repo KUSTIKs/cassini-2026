@@ -37,6 +37,7 @@ export const createHttpApp = (deps: HttpDeps) => {
     .route("/", alertRoutes(deps))
     .route("/municipalities", municipalityRoutes(deps))
     .route("/areas", areaRoutes(deps));
-  if (deps.crew) app.use("/tasks/*", signedIn).use("/route-hazards", signedIn).route("/", taskRoutes(deps.crew));
+  if (deps.crew)
+    app.use("/tasks/*", signedIn).use("/route-hazards", signedIn).use("/crew/*", signedIn).route("/", taskRoutes(deps.crew));
   return app;
 };
