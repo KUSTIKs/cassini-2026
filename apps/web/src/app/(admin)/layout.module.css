@@ -4,6 +4,8 @@
   min-width: 0;
   margin: var(--inset) var(--inset) var(--inset) 0;
   overflow: auto;
+  /* Same width with or without a scrollbar, so headers and switches don't shift between pages. */
+  scrollbar-gutter: stable;
   border-radius: 10px;
   background: var(--surface);
   box-shadow: var(--shadow-panel);

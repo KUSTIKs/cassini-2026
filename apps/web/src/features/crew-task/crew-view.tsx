@@ -32,8 +32,6 @@ type Props = {
   heading: string | null;
   /** One line saying what this person does here. */
   guide: string;
-  /** Link to the same queue as a board. */
-  boardHref: string;
 };
 
 const BASIS_LABEL: Record<NonNullable<TaskResponse["route"]>["basis"], string> = {
@@ -43,7 +41,7 @@ const BASIS_LABEL: Record<NonNullable<TaskResponse["route"]>["basis"], string> =
 };
 
 /** Flow 4 response console: grouped queue, the selected task with what this person may do, its timeline, the map. */
-export const CrewView = ({ now, municipalityId, initialTasks, hazards, substations, municipalities, selectedTaskId, teams, baseNames, heading, guide, boardHref }: Props) => {
+export const CrewView = ({ now, municipalityId, initialTasks, hazards, substations, municipalities, selectedTaskId, teams, baseNames, heading, guide }: Props) => {
   const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -115,10 +113,6 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
           <p className={styles.guide}>{guide}</p>
         </div>
         <div className={styles.controls}>
-          <nav className={styles.viewSwitch} aria-label="View">
-            <Link href="#" aria-current="page">List</Link>
-            <Link href={boardHref}>Board</Link>
-          </nav>
           {municipalities.length > 1 && (
             <select aria-label="Municipality" value={municipalityId} disabled={pending} onChange={(e) => router.push(`/crew?municipality=${encodeURIComponent(e.target.value)}`)}>
               {municipalities.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -147,8 +141,10 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
           </div>
         </div>
 
-        <section className={styles.sheet} aria-label="Task">
+        <div className={styles.listPane}>
           <TaskQueue tasks={tasks} selectedId={selectedId} onSelect={setSelectedId} now={now} />
+        </div>
+        <section className={styles.sheet} aria-label="Task">
           {!selected && <p className={styles.note}>Select a task.</p>}
           {selected && (
             <>
@@ -182,7 +178,7 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
                 {selected.task.bring.map((b) => <span key={b} className={styles.chip}>{BRING_LABEL[b] ?? b}</span>)}
               </div>
 
-              <TaskActions view={selected} teams={teams} onChanged={changed} />
+              <TaskActions key={`actions:${selected.task.id}`} view={selected} teams={teams} onChanged={changed} />
 
               {selected.access.progress || selected.access.claim || selected.access.assign ? (
                 <>
@@ -207,7 +203,7 @@ export const CrewView = ({ now, municipalityId, initialTasks, hazards, substatio
                   </p>
                 </>
               )}
-              <TaskTimeline taskId={selected.task.id} version={`${selected.response.state}:${selected.response.lastEvent?.at ?? ""}`} />
+              <TaskTimeline key={`timeline:${selected.task.id}`} taskId={selected.task.id} version={`${selected.response.state}:${selected.response.lastEvent?.at ?? ""}`} />
             </>
           )}
         </section>

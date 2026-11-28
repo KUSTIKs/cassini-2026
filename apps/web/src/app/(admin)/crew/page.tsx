@@ -9,6 +9,7 @@ import styles from "@/features/crew-task/crew.module.css";
 import { api } from "@/lib/api-client";
 import { redirect } from "next/navigation";
 import { TaskBoard } from "@/features/crew-task/TaskBoard";
+import { SegmentedLinks } from "@/components/ui/SegmentedLinks";
 import { getCurrentUser } from "@/lib/current-user";
 import { isOfficerOnly } from "@/lib/roles";
 
@@ -66,10 +67,15 @@ const CrewPageContent = async ({ searchParams }: Props) => {
     id, name: towns.ok ? towns.data.items.find((m) => m.id === id)?.name ?? "Municipality" : "Municipality",
   }));
 
+  const boardHref = `/crew?${new URLSearchParams({ municipality: municipalityId, view: "board" })}`;
+  // The same switch, in the same place, on both views.
+  const viewSwitch = <SegmentedLinks label="View" active={view === "board" ? 1 : 0} items={[{ label: "List", href: listHref() }, { label: "Board", href: boardHref }]} />;
+  const crumbs = [{ label: "Tasks" }, ...(towns.ok && towns.data.items.some((m) => m.id === municipalityId) ? [{ label: towns.data.items.find((m) => m.id === municipalityId)!.name }] : [])];
+
   if (view === "board")
     return (
       <>
-        <PageHeader crumbs={[{ label: "Tasks", href: listHref() }, { label: "Board" }]} actions={<ButtonLink href={listHref()} size="sm">List and map</ButtonLink>} />
+        <PageHeader crumbs={crumbs} actions={viewSwitch} />
         <div className={styles.top}><div><h1>{myTeams.length ? `Your team: ${myTeams.join(", ")}` : "Response tasks"}</h1><p className={styles.guide}>{guide}</p></div></div>
         <TaskBoard tasks={open.data.tasks.filter((v) => v.task.municipalityId === municipalityId)} now={now} hrefFor={listHref} />
       </>
@@ -77,7 +83,7 @@ const CrewPageContent = async ({ searchParams }: Props) => {
 
   return (
     <>
-      <PageHeader crumbs={[{ label: "Tasks" }, ...(towns.ok && towns.data.items.some((m) => m.id === municipalityId) ? [{ label: towns.data.items.find((m) => m.id === municipalityId)!.name }] : [])]} />
+      <PageHeader crumbs={crumbs} actions={viewSwitch} />
       <CrewView
         key={municipalityId}
         now={now}
@@ -91,7 +97,6 @@ const CrewPageContent = async ({ searchParams }: Props) => {
         baseNames={baseNames}
         heading={myTeams.length ? `Your team: ${myTeams.join(", ")}` : null}
         guide={guide}
-        boardHref={`/crew?${new URLSearchParams({ municipality: municipalityId, view: "board" })}`}
       />
     </>
   );

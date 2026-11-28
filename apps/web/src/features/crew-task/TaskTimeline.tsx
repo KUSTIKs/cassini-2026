@@ -15,12 +15,13 @@ export const TaskTimeline = ({ taskId, version }: { taskId: string; version: str
     return () => { live = false; };
   }, [taskId, version]);
 
-  if (!events || events.length === 0) return null;
+  if (events && events.length === 0) return null;
   return (
     <section aria-label="Timeline">
       <h3 className={styles.groupTitle}>Timeline</h3>
+      {!events && <p className={styles.note}>Loading…</p>}
       <ol className={styles.timeline}>
-        {[...events].reverse().map((e) => (
+        {[...(events ?? [])].reverse().map((e) => (
           <li key={e.id} data-kind={e.kind}>
             <span>{e.kind === "position" ? "Position shared" : e.text}</span>
             <span className={styles.note}>{when(e.at)}{e.actorName ? ` · ${e.actorName}` : e.kind === "escalated" && !e.actorName ? " · automatic" : ""}{e.teamName ? ` · ${e.teamName}` : ""}</span>
