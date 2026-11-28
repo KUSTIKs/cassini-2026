@@ -26,7 +26,7 @@ async function setup(routing: RoutingGateway = new FixtureRoutingGateway()) {
     tasks,
     new InMemoryPersonLocationRepository(krnovPersonLocations()),
     signals,
-    routing,
+    { route: async (request) => ({ ...await routing.route(request), provider: "test-road-router" }) },
     KRNOV_CREW_START,
   );
   return { tasks, plan, reroute: new RerouteOpenTasksUseCase(tasks, signals, plan) };

@@ -69,7 +69,7 @@ describe("rerouteReason", () => {
     line: { type: "LineString", coordinates: [[17.7, 50.09], [17.69, 50.08]] },
     distanceM: 1000,
     durationS: 120,
-    provider: "fixture",
+    provider: "valhalla",
     computedAt: new Date("2024-09-13T00:00:00Z"),
     version: 1,
     rerouteReason: null,
@@ -93,4 +93,8 @@ describe("rerouteReason", () => {
   it("explains when nothing is avoided any more", () => {
     expect(rerouteReason(route({}), { basis: "none", signals: [] })).toMatch(/no longer active/);
   });
+  it("replaces old schematic routes even when the signals did not change", () => {
+    expect(rerouteReason(route({ provider: "fixture" }), { basis: "forecast", signals: [forecast] })).toMatch(/schematic/);
+  });
+
 });

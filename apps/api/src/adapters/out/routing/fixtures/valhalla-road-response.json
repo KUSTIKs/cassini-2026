@@ -1,0 +1,24 @@
+{
+  "trip": {
+    "status": 0,
+    "units": "kilometers",
+    "summary": {
+      "has_time_restrictions": false,
+      "has_toll": false,
+      "has_highway": false,
+      "has_ferry": false,
+      "min_lat": 50.094518,
+      "min_lon": 17.659222,
+      "max_lat": 50.105458,
+      "max_lon": 17.704827,
+      "time": 420.517,
+      "length": 5.662,
+      "cost": 440.766
+    },
+    "legs": [
+      {
+        "shape": "c_pp~Asrcv`@~BlbAV|Koi@xBaBFmBFeBFq\\hAeP|@wOp@oCB_DG_CUgCs@iCoAmA{@gAu@mC{BmQ}QkDmDcErKaKxXwi@hyA_Thk@}dA|qCoDzJcHnQmF`OsYnv@{KnYwTjl@eoBrkFsw@rvB}Nv`@uOdb@kNr`@aYdz@kGzSmBrH}@xDwB~J_AhFq@zDq@hEs@~Es@lFi@tEc@fEaAbLo@hJg@lJ]nJStJKdL?fLDxIPlIPjHLpCPdCVlDZtC^tCx@fE`@zA`@rAt@tBx@fBjAxBpAdBrBzB`Ap@v@nA~@bApAt@rCfA|A^~ARpAFpACx@Iv@Ut@_@`@[^_@L{ODkP@qa@MocAMg{@WybA?om@FqZJeMDoEFqETiLT{I`@cLb@sJf@qJn@gKz@iL`A}KjAeLjAyKzAaL|AsKjBsLhBaKlDkQvDwPfF{SfFyRtFcStF{RxQ}o@zQ_p@vMie@|Mwe@rMce@tLob@~Noh@bGcTxFgSrJc]rIqZlG_U|E}PvAiFzMoe@pQeo@hXu`AbXg`AfFaRdFqRxEkRhB}HlB_JvAeHvAwHlAaHtAmIhAsHhAgIfC{S|@yIz@cJt@cJp@gJbAaQZ_HXaHZuJT{JR}KJgLD{NCkNIwJM{JS}JS{J]yLm@mOuBgb@}@sRy@uPo@aNg@iMi@cN_@cL[{KWoLQyLIaKEcHAsIBuJJqMLeMR_LXwNn@wY~@__@lCkcA`B}n@`Bso@hBkq@x@yZr@sWdA_a@fE_aBP{GJ{DpF{pBhAk`@Z{LhCehAhAwb@fD{qAlAsd@"
+      }
+    ]
+  }
+}

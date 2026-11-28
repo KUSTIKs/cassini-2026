@@ -23,7 +23,7 @@ export class RecordedRoutingGateway implements RoutingGateway {
     recorded: RecordedRoutes | null,
     private readonly fallback: RoutingGateway,
   ) {
-    this.byKey = new Map((recorded?.routes ?? []).map((r) => [r.key, r.result]));
+    this.byKey = new Map((recorded?.routes ?? []).filter((r) => r.result.provider !== "fixture").map((r) => [r.key, r.result]));
   }
 
   get size() {

@@ -12,11 +12,12 @@ const request: RouteRequest = { from: KRNOV_CREW_START, to: krnovPersonLocations
 
 describe("recorded routes", { timeout: 30_000 }, () => {
   it("records what the real router answered and replays it offline", async () => {
-    const recorder = new RecordingRoutingGateway(new FixtureRoutingGateway());
+    const grid = new FixtureRoutingGateway();
+    const recorder = new RecordingRoutingGateway({ route: async (request) => ({ ...await grid.route(request), provider: "test-road-router" }) });
     const live = await recorder.route(request);
 
     const replay = new RecordedRoutingGateway(
-      { recordedAt: "2026-11-28T00:00:00Z", provider: "fixture", routes: recorder.recorded },
+      { recordedAt: "2026-11-28T00:00:00Z", provider: "test-road-router", routes: recorder.recorded },
       { route: () => Promise.reject(new Error("should not be called")) },
     );
     expect(await replay.route(request)).toEqual(live);
@@ -34,4 +35,14 @@ describe("recorded routes", { timeout: 30_000 }, () => {
     expect(routeKey({ ...request, avoid: areaOf(second) })).not.toBe(routeKey(request));
     expect(routeKey({ ...request, avoid: null })).toMatch(/\|none$/);
   });
+  it("does not replay legacy schematic responses as road routes", async () => {
+    const old = { provider: "fixture" } as RouteResult;
+    const road = { provider: "valhalla" } as RouteResult;
+    const replay = new RecordedRoutingGateway({
+      recordedAt: "2026-11-28T00:00:00Z", provider: "fixture",
+      routes: [{ key: routeKey(request), request, result: old }],
+    }, { route: async () => road });
+    expect(await replay.route(request)).toBe(road);
+  });
+
 });
