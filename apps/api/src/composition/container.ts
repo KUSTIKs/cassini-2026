@@ -32,6 +32,7 @@ import { GetRouteHazardsUseCase } from "../application/use-cases/get-route-hazar
 import { ListCrewSubstationsUseCase } from "../application/use-cases/list-crew-substations.js";
 import { ImportRegisterUseCase } from "../application/use-cases/import-register.js";
 import { ImportSubstationsUseCase } from "../application/use-cases/import-substations.js";
+import { ListIncidentsUseCase } from "../application/use-cases/list-incidents.js";
 import { ListAlertsUseCase } from "../application/use-cases/list-alerts.js";
 import { ListMunicipalitiesUseCase } from "../application/use-cases/list-municipalities.js";
 import { ListOpenTasksUseCase } from "../application/use-cases/list-open-tasks.js";
@@ -102,6 +103,7 @@ export const buildContainer = (config: Config) => {
       onSourceError: (id, error) => console.warn(`Signal source "${id}" failed:`, (error as Error).message),
     }),
     listAlerts: new ListAlertsUseCase({ alerts }),
+    listIncidents: new ListIncidentsUseCase({ municipalities, alerts, contacts, tasks }),
     getAlert: new GetAlertUseCase({ ...repos, alerts, signals, contacts, tasks, audit, clock: eventClock, newId }),
     getAlertPerson: new GetAlertPersonUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),
     setContactStatus: new SetContactStatusUseCase({ ...repos, alerts, contacts, tasks, audit, clock: eventClock, newId }),

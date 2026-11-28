@@ -26,6 +26,10 @@ Register step, or sign in as the grid operator to do it.
 
 ## September 2024 replay
 
+Signed-in users start at `/incidents`, also available as **Incidents** in the sidebar. It lists active alerts
+for their authorized municipalities, ordered by shortest modeled time remaining, with affected counts,
+call progress and open mayor-created tasks. Open an incident to work its ranked list. Names stay out of the overview.
+
 With `DEMO_REPLAY=true` in the API env (default in development), the timeline appears above the signed-in app.
 As the Krnov officer, start at **11 Sep** (counts only), select **12 Sep · EFAS warning** and **Apply time**, then
 open the alert. Make calls and advance the clock: ranks, urgency colours, map and recorded call times follow

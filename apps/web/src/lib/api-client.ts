@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
+  IncidentList, ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
 } from "@firstreach/contracts";
 import type { z } from "zod";
 import { readSessionToken } from "./session";
@@ -64,6 +64,7 @@ export const api = {
       RegisterImportResult,
     ),
   runSignals: (at: string) => request("/signals/run", json("POST", { at }), SignalRunReport),
+  listIncidents: () => request("/incidents", {}, IncidentList),
   listAlerts: (municipalityId: string) => request(`/municipalities/${encodeURIComponent(municipalityId)}/alerts`, {}, AlertSummaryList),
   getAlert: (id: string) => request(`/alerts/${encodeURIComponent(id)}`, {}, AlertDetail),
   /** Logged by the API: every call is an access to a named person. */

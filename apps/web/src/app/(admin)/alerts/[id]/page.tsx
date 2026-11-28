@@ -26,7 +26,7 @@ const AlertPage = async ({ params, searchParams }: Props) => {
   if (!result.ok)
     return (
       <>
-        <PageHeader crumbs={[{ label: "Municipalities", href: "/municipalities" }, { label: "Flood alert" }]} />
+        <PageHeader crumbs={[{ label: "Incidents", href: "/incidents" }, { label: "Flood alert" }]} />
         <div className={styles.pad}><Notice tone="error">{result.error.message}</Notice></div>
       </>
     );
@@ -47,7 +47,7 @@ const AlertPage = async ({ params, searchParams }: Props) => {
     <>
       <PageHeader
         crumbs={[
-          { label: "Municipalities", href: "/municipalities" },
+          { label: "Incidents", href: "/incidents" },
           { label: alert.municipalityName, href: `/municipalities/${alert.municipalityId}` },
           { label: "Flood alert" },
         ]}

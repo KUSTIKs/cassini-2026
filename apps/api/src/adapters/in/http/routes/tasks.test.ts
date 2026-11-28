@@ -17,6 +17,7 @@ import { GetRouteHazardsUseCase } from "../../../../application/use-cases/get-ro
 import { ListCrewSubstationsUseCase } from "../../../../application/use-cases/list-crew-substations.js";
 import { ImportRegisterUseCase } from "../../../../application/use-cases/import-register.js";
 import { ImportSubstationsUseCase } from "../../../../application/use-cases/import-substations.js";
+import { ListIncidentsUseCase } from "../../../../application/use-cases/list-incidents.js";
 import { ListAlertsUseCase } from "../../../../application/use-cases/list-alerts.js";
 import { ListMunicipalitiesUseCase } from "../../../../application/use-cases/list-municipalities.js";
 import { ListOpenTasksUseCase } from "../../../../application/use-cases/list-open-tasks.js";
@@ -101,6 +102,7 @@ const build = () => {
     importRegister: new ImportRegisterUseCase({ ...repos, clock, newId }),
     runSignals: new RunSignalsUseCase({ ...repos, sources: [], signals, alerts, newId }),
     listAlerts: new ListAlertsUseCase({ alerts }),
+    listIncidents: new ListIncidentsUseCase({ ...repos, ...flow3, alerts }),
     getAlert: new GetAlertUseCase({ ...repos, ...flow3, alerts, signals, clock, newId }),
     getAlertPerson: new GetAlertPersonUseCase({ ...repos, ...flow3, alerts, clock, newId }),
     setContactStatus: new SetContactStatusUseCase({ ...repos, ...flow3, alerts, clock, newId }),

@@ -1,13 +1,9 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
-import { isOfficerOnly, officerMunicipalities } from "@/lib/roles";
 
-/** An officer of exactly one municipality lands on it; everyone else starts at the list. */
+/** Signed-in users land on the incidents they are authorized to view. */
 const Home = async () => {
-  const me = await getCurrentUser();
-  const user = me.ok ? me.data.user : null;
-  const own = user && isOfficerOnly(user) ? officerMunicipalities(user) : [];
-  redirect(own.length === 1 ? `/municipalities/${own[0]}` : "/municipalities");
+  await getCurrentUser();
+  redirect("/incidents");
 };
-
 export default Home;

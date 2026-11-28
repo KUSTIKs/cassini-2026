@@ -9,6 +9,7 @@ import { GetCurrentUserUseCase } from "../../../application/use-cases/get-curren
 import { GetMunicipalitySetupUseCase } from "../../../application/use-cases/get-municipality-setup.js";
 import { ImportRegisterUseCase } from "../../../application/use-cases/import-register.js";
 import { ImportSubstationsUseCase } from "../../../application/use-cases/import-substations.js";
+import { ListIncidentsUseCase } from "../../../application/use-cases/list-incidents.js";
 import { ListAlertsUseCase } from "../../../application/use-cases/list-alerts.js";
 import { ListMunicipalitiesUseCase } from "../../../application/use-cases/list-municipalities.js";
 import { ListUsersUseCase } from "../../../application/use-cases/list-users.js";
@@ -57,6 +58,7 @@ const build = ({ demoSignIn = true, replay }: { demoSignIn?: boolean; replay?: R
     importRegister: new ImportRegisterUseCase({ ...repos, clock, newId }),
     runSignals: new RunSignalsUseCase({ ...repos, sources: [], signals, alerts, newId }),
     listAlerts: new ListAlertsUseCase({ alerts }),
+    listIncidents: new ListIncidentsUseCase({ ...repos, ...flow3, alerts }),
     getAlert: new GetAlertUseCase({ ...repos, ...flow3, alerts, signals, clock, newId }),
     getAlertPerson: new GetAlertPersonUseCase({ ...repos, ...flow3, alerts, clock, newId }),
     setContactStatus: new SetContactStatusUseCase({ ...repos, ...flow3, alerts, clock, newId }),
@@ -188,5 +190,15 @@ describe("HTTP: enabled replay", () => {
     expect(result.status).toBe(200);
     expect(ReplayState.parse(await result.json()).at).toBe("2024-09-13T12:00:00.000Z");
     expect((await app.request("/signals/run", post({ at: view.at.toISOString() }, token))).status).toBe(400);
+  });
+});
+
+describe("HTTP: incidents", () => {
+  it("requires a session and returns an aggregate list for the signed-in user", async () => {
+    const app = build();
+    expect((await app.request("/incidents")).status).toBe(401);
+    const response = await app.request("/incidents", auth(await signIn(app, ADMIN_ID)));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ items: [] });
   });
 });

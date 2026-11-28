@@ -1,4 +1,6 @@
 import { RunSignalsRequest, SetContactStatusRequest } from "@firstreach/contracts";
+import { IncidentList } from "@firstreach/contracts";
+import type { ListIncidents } from "../../../../application/ports/in/list-incidents.js";
 import type { Replay } from "../../../../application/ports/in/replay.js";
 import { BadRequestError } from "../errors.js";
 import { Hono } from "hono";
@@ -11,6 +13,7 @@ export type AlertRouteDeps = {
   runSignals: RunSignals;
   replay?: Replay;
   listAlerts: ListAlerts;
+  listIncidents: ListIncidents;
   getAlert: GetAlert;
   getAlertPerson: GetAlertPerson;
   setContactStatus: SetContactStatus;
@@ -19,6 +22,10 @@ export type AlertRouteDeps = {
 /** Mounted at the root; every path here needs a session (see app.ts). */
 export const alertRoutes = (deps: AlertRouteDeps) =>
   new Hono<AppEnv>()
+    .get("/incidents", async (c) => {
+      const items = await deps.listIncidents.execute(c.get("actor"));
+      return c.json(IncidentList.parse({ items: items.map((i) => ({ ...i, openedAt: i.openedAt.toISOString(), updatedAt: i.updatedAt.toISOString() })) }));
+    })
     .post("/signals/run", async (c) => {
       if (deps.replay && (await deps.replay.get(c.get("actor"))).at)
         throw new BadRequestError("Use the replay controls while the demo clock is active.");

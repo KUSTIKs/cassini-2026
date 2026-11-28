@@ -485,3 +485,16 @@ export const CrewSubstationsResponse = z.object({
   ),
 });
 export type CrewSubstationsResponse = z.infer<typeof CrewSubstationsResponse>;
+
+
+export const IncidentSummary = z.object({
+  id: z.string(), municipalityId: z.string(), municipalityName: z.string(), region: z.string(),
+  openedAt: z.iso.datetime(), updatedAt: z.iso.datetime(),
+  people: z.number().int().nonnegative(), substations: z.number().int().nonnegative(),
+  shortestHoursLeft: z.number().nonnegative().nullable(),
+  notContacted: z.number().int().nonnegative(), needsHelp: z.number().int().nonnegative(),
+  notReached: z.number().int().nonnegative(), openTasks: z.number().int().nonnegative(),
+});
+export type IncidentSummary = z.infer<typeof IncidentSummary>;
+export const IncidentList = z.object({ items: z.array(IncidentSummary) });
+export type IncidentList = z.infer<typeof IncidentList>;
