@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { PostgresIncidentCoordinationRepository } from "./incident-coordination-repository.js";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { RespondToTaskUseCase } from "../../../application/use-cases/respond-to-task.js";
@@ -65,11 +66,21 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Postgres: mayor-to-crew task fl
         expect(own).toMatchObject({ task: { id: taskId, bring: ["oxygen"] }, person: null, access: { see: true, claim: false } });
         expect(own.destination![0]).toBeCloseTo(17.705);
         const respond = new RespondToTaskUseCase({ tasks: deps.tasks, directory, audit: deps.audit, users: new PostgresUserRepository(db), clock: deps.clock, newId: deps.newId });
+        const beforeClaim = (await deps.tasks.get(taskId))!;
         await respond.execute(responder, { taskId, action: "claim" });
+        expect((await deps.tasks.get(taskId))?.acknowledgement?.organisationId).toBe(orgId);
+        expect((await deps.tasks.get(taskId))?.acceptance?.at).toEqual(now);
+        expect(await deps.tasks.replace(beforeClaim, beforeClaim, [])).toBe(false);
+        const coordination = new PostgresIncidentCoordinationRepository(db);
+        const coordinated = { alertId, coordinatorId: officer.id, summary: "Prioritise oxygen", version: 1,
+          events: [{ id: randomUUID(), actorId: officer.id, at: now, text: "Started coordinating" }] };
+        expect(await coordination.save(0, coordinated)).toBe(true);
+        expect(await coordination.save(0, coordinated)).toBe(false);
+        expect(await coordination.get(alertId)).toEqual(coordinated);
         const mine = (await list.execute(responder, {})).find((v) => v.task.id === taskId)!;
         expect(mine.person).toMatchObject({ fullName: "Synthetic test person" });
         expect((await deps.audit.listByAlert(alertId)).some((e) => e.action === "view_person" && e.userId === responder.id)).toBe(true);
-        expect((await deps.tasks.events({ taskId })).map((e) => e.kind)).toEqual(["created", "assigned"]);
+        expect((await deps.tasks.events({ taskId })).map((e) => e.kind)).toEqual(["created", "accepted"]);
         const other: User = { ...officer, grants: [{ role: "municipality_officer", municipalityId: randomUUID() }] };
         expect(await list.execute(other, {})).not.toEqual(expect.arrayContaining([expect.objectContaining({ task: expect.objectContaining({ id: taskId }) })]));
         const grid: User = { ...officer, grants: [{ role: "grid_operator", municipalityId: null }] };
@@ -105,6 +116,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Postgres: mayor-to-crew task fl
         await tx.update(alerts).set({ status: "closed" }).where(eq(alerts.id, alertId));
         expect(await routingTasks.findById(door.task.id)).toBeNull();
         await tx.delete(alerts).where(eq(alerts.id, alertId));
+        expect((await coordination.get(alertId)).version).toBe(0);
         expect(await tx.select().from(taskRoutes).where(eq(taskRoutes.taskId, taskId))).toHaveLength(0);
         throw rollback;
       })).rejects.toBe(rollback);

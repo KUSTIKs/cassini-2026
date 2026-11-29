@@ -40,6 +40,8 @@ export const createHttpApp = (deps: HttpDeps) => {
     .route("/", replayRoutes(deps.replay))
     .use("/signals/*", signedIn)
     .use("/incidents", signedIn)
+    .use("/notifications", signedIn)
+    .use("/incidents/*", signedIn)
     .use("/alerts/*", signedIn)
     .route("/", alertRoutes(deps))
     .route("/municipalities", municipalityRoutes(deps))

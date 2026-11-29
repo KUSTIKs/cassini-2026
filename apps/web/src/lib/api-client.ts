@@ -1,6 +1,7 @@
 import "server-only";
+import { IncidentWorkspaceResponse, type IncidentCoordinationRequest } from "@firstreach/contracts";
 import {
-  TaskActionResponse, TaskTimelineResponse, DirectoryResponse, FacilityDto, IncidentList, ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, type TaskActionRequest, type SaveFacilityRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
+  NotificationList, TaskActionResponse, TaskTimelineResponse, DirectoryResponse, FacilityDto, IncidentList, ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, type TaskActionRequest, type SaveFacilityRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
 } from "@firstreach/contracts";
 import type { z } from "zod";
 import { readSessionToken } from "./session";
@@ -48,6 +49,7 @@ export const api = {
   replay: () => request("/replay", {}, ReplayState),
   seekReplay: (at: string, reset: boolean) => request("/replay/seek", json("POST", { at, reset }), ReplayState),
   me: () => request("/me", {}, Me),
+  notifications: () => request("/notifications", {}, NotificationList),
   demoUsers: () => request("/auth/demo-users", {}, UserList),
   demoSignIn: (userId: string) => request("/auth/demo-sign-in", json("POST", { userId }), Session),
   listMunicipalities: () => request("/municipalities", {}, MunicipalityList),
@@ -65,6 +67,8 @@ export const api = {
     ),
   runSignals: (at: string) => request("/signals/run", json("POST", { at }), SignalRunReport),
   listIncidents: () => request("/incidents", {}, IncidentList),
+  incidentWorkspace: (id: string) => request(`/incidents/${encodeURIComponent(id)}`, {}, IncidentWorkspaceResponse),
+  coordinateIncident: (id: string, body: IncidentCoordinationRequest) => request(`/incidents/${encodeURIComponent(id)}/coordination`, json("POST", body), null),
   listAlerts: (municipalityId: string) => request(`/municipalities/${encodeURIComponent(municipalityId)}/alerts`, {}, AlertSummaryList),
   getAlert: (id: string) => request(`/alerts/${encodeURIComponent(id)}`, {}, AlertDetail),
   /** Logged by the API: every call is an access to a named person. */

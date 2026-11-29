@@ -25,12 +25,12 @@ const task = (over: Partial<Task> = {}): Task => ({
 
 describe("task access", () => {
   it("lets responders in the area see open tasks without names, and take them", () => {
-    expect(taskAccess(responder("vol"), task(), dir)).toEqual({ see: true, details: false, claim: true, assign: false, progress: false });
+    expect(taskAccess(responder("vol"), task(), dir)).toEqual({ see: true, details: false, claim: true, assign: false, progress: false, acknowledge: false, accept: false });
   });
 
   it("shows the person and allows updates only to the team that has the task", () => {
     const t = task({ teamId: "vol", state: "assigned" });
-    expect(taskAccess(responder("vol"), t, dir)).toMatchObject({ details: true, progress: true, claim: false });
+    expect(taskAccess(responder("vol"), t, dir)).toMatchObject({ details: true, progress: false, accept: true, claim: false });
     expect(taskAccess(responder("boat"), t, dir).see).toBe(false);
   });
 
@@ -43,12 +43,12 @@ describe("task access", () => {
   it("limits dispatchers to their area, and names to their own teams' tasks", () => {
     const elsewhere = task({ municipalityId: "jesenik" });
     expect(taskAccess(dispatcher("jsdh"), elsewhere, dir).see).toBe(false);
-    expect(taskAccess(dispatcher("hzs"), elsewhere, dir)).toMatchObject({ see: true, assign: true, details: false });
-    expect(taskAccess(dispatcher("hzs"), task({ teamId: "boat", state: "assigned" }), dir)).toMatchObject({ details: true, progress: true });
+    expect(taskAccess(dispatcher("hzs"), elsewhere, dir)).toMatchObject({ see: true, acknowledge: true, assign: false, details: false });
+    expect(taskAccess(dispatcher("hzs"), task({ teamId: "boat", state: "assigned" }), dir)).toMatchObject({ details: true, progress: false });
   });
 
   it("lets officers follow their town's tasks without handling them", () => {
-    expect(taskAccess(user(officerGrant("krnov")), task(), dir)).toEqual({ see: true, details: false, claim: false, assign: false, progress: false });
+    expect(taskAccess(user(officerGrant("krnov")), task(), dir)).toEqual({ see: true, details: false, claim: false, assign: false, progress: false, acknowledge: false, accept: false });
   });
 });
 

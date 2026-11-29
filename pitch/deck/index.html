@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FirstReach · CASSINI Hackathon 2026</title>
+<style>
+  :root { --ink: #16191d; --muted: #6b7178; --line: #e6e8ea; --teal: #0e7c74; --teal-soft: #e2f3f1; --water: #1f4f8f; --power: #c2410c; --red: #b42318; --bg: #fbfbfa; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #fbfbfa; overflow: hidden; }
+  body { font: 16px/1.45 Inter, "Noto Sans", system-ui, sans-serif; color: var(--ink); }
+  .viewport { position: fixed; inset: 0; }
+  .deck { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; }
+  .slide { position: absolute; inset: 0; background: var(--bg); overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; }
+  .slide.on { opacity: 1; visibility: visible; transition: opacity .45s ease; }
+  .pad { padding: 72px 80px; height: 100%; display: flex; flex-direction: column; }
+  .eyebrow { font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); }
+  h1 { margin-top: 16px; font-size: 56px; line-height: 1.05; letter-spacing: -.03em; font-weight: 700; }
+  h2 { margin-top: 14px; font-size: 44px; line-height: 1.08; letter-spacing: -.025em; font-weight: 700; }
+  .lede { margin-top: 18px; font-size: 21px; color: var(--muted); max-width: 760px; }
+  .foot { margin-top: auto; font-size: 13px; color: var(--muted); }
+  .pad.mid { justify-content: center; padding-bottom: 96px; }
+  .pad.mid .foot { position: absolute; left: 80px; bottom: 40px; margin: 0; }
+  .pad.mid h2 { font-size: 52px; }
+  .pad.mid .box p, .pad.mid td, .pad.mid .biz { font-size: 18px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+  .built { background: var(--teal-soft); color: #0a6660; }
+  .next { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+  .num { font-variant-numeric: tabular-nums; }
+  .pager { position: absolute; right: 28px; bottom: 22px; font-size: 13px; color: #9aa0a6; z-index: 5; }
+
+  /* 1: hook */
+  .hook { display: grid; grid-template-columns: 640px 1fr; height: 100%; }
+  .hook .map { position: relative; }
+  .hook .map img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .facts { margin-top: 40px; display: grid; grid-template-columns: repeat(3, auto); gap: 28px; justify-content: start; }
+  .fact b { display: block; font-size: 40px; letter-spacing: -.02em; }
+  .fact span { font-size: 14px; color: var(--muted); }
+  .legend { position: absolute; left: 28px; bottom: 28px; background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 30px rgb(0 0 0 / .12); display: grid; gap: 7px; font-size: 13.5px; }
+  .legend div { display: flex; gap: 9px; align-items: center; }
+  .sw { width: 13px; height: 13px; border-radius: 3px; flex: none; }
+  .credit { position: absolute; right: 12px; bottom: 8px; font-size: 10.5px; color: #5d646b; background: rgb(255 255 255 / .85); padding: 2px 6px; border-radius: 4px; }
+
+  /* 2: gap */
+  .three { margin-top: 56px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .box { border-radius: 16px; background: #fff; box-shadow: 0 1px 0 var(--line), 0 10px 30px rgb(0 0 0 / .06); padding: 28px; }
+  .box .who { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .box .what { margin-top: 10px; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+  .box p { margin-top: 10px; color: var(--muted); font-size: 16px; }
+  .gapline { margin-top: 40px; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+  .gapline em { font-style: normal; color: var(--teal); }
+
+  /* demo slides */
+  .demo { display: grid; grid-template-columns: 440px 1fr; height: 100%; }
+  .demo .copy { padding: 64px 40px 48px 72px; display: flex; flex-direction: column; }
+  .demo .copy h2 { font-size: 38px; }
+  .steps { margin-top: 28px; display: grid; gap: 14px; counter-reset: s; }
+  .steps li { list-style: none; position: relative; padding-left: 34px; font-size: 17px; }
+  .steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: var(--teal-soft); color: #0a6660; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+  .steps b { font-weight: 600; }
+  .space { margin-top: 26px; padding: 14px 16px; border-radius: 12px; background: #f1f6f5; font-size: 15px; }
+  .space b { color: #0a6660; }
+  .demo .screen { position: relative; padding: 40px 40px 40px 0; display: flex; align-items: center; }
+  .demo video { width: 100%; border-radius: 14px; box-shadow: 0 24px 60px rgb(0 0 0 / .18), 0 0 0 1px rgb(0 0 0 / .06); background: #fff; display: block; }
+  .live { position: absolute; top: 52px; right: 56px; font-size: 12px; font-weight: 600; color: #fff; background: rgb(17 20 24 / .85); padding: 4px 9px; border-radius: 6px; }
+
+  /* space engine */
+  .engine { display: grid; grid-template-columns: 640px 1fr; height: 100%; }
+  .chain { margin-top: 34px; }
+  .stage { display: grid; grid-template-columns: 110px 1fr; gap: 18px; padding: 16px 0; border-top: 1px solid var(--line); }
+  .when { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding-top: 3px; }
+  .stage .what { font-size: 17px; }
+  .src { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .engine .map { position: relative; }
+  .engine .map img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .honest { position: absolute; right: 32px; top: 32px; width: 330px; background: #fff; border-radius: 14px; padding: 18px 20px; box-shadow: 0 12px 40px rgb(0 0 0 / .14); font-size: 15px; }
+  .honest b { display: block; font-size: 17px; margin-bottom: 6px; }
+
+  /* tables */
+  table { margin-top: 34px; width: 100%; border-collapse: collapse; font-size: 17px; }
+  th { text-align: left; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 0 16px 10px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 15px 16px 15px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { font-weight: 600; width: 260px; }
+  td.k { color: var(--muted); width: 330px; }
+
+  /* compare */
+  .cmp { margin-top: 40px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .cmp .box.us { box-shadow: 0 0 0 2px var(--teal), 0 10px 30px rgb(14 124 116 / .12); }
+  .cmp .big { margin-top: 12px; font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+  .biz { margin-top: 36px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; font-size: 16px; }
+  .biz b { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+
+  /* roadmap */
+  .road { margin-top: 40px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .road .box .what { font-size: 20px; }
+  .road .box p { font-size: 15px; }
+
+  /* team */
+  .team { margin-top: 40px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .ask { margin-top: 48px; padding: 28px 32px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+  .ask span { color: #7fd6cc; }
+  .print html, .print body { overflow: visible; height: auto; background: #fbfbfa; }
+  .print .viewport { position: static; }
+  .print .deck { position: static; transform: none !important; height: auto !important; }
+  .print .slide { position: relative; opacity: 1; visibility: visible; width: 1600px; height: 900px; break-after: page; transition: none; }
+  .print .slide.skip { display: none; }
+  .print .pager { display: none; }
+  @page { size: 1600px 900px; margin: 0; }
+  .slide.embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="viewport"><div class="deck" id="deck">
+
+<!-- 1 · Hook -->
+<section class="slide">
+  <div class="hook">
+    <div class="pad">
+      <div class="eyebrow">Krnov, Czechia · 14–15 September 2024</div>
+      <h1>Copernicus warned 60 hours ahead. Nobody called the people on ventilators.</h1>
+      <p class="lede">When the Opava flooded, the power went out. People who need electricity to breathe had hours of battery left.</p>
+      <div class="facts">
+        <div class="fact"><b class="num">260,000</b><span>households without power</span></div>
+        <div class="fact"><b class="num">1,516</b><span>people rescued</span></div>
+        <div class="fact"><b class="num">147</b><span>by helicopter</span></div>
+      </div>
+      <p class="foot">Figures: Czech flood reports, Sept 2024 (sources in PROJECT.md §2).</p>
+    </div>
+    <div class="map">
+      <img src="krnov-map.svg" alt="Krnov: official flood zone, Sentinel-1 water on 15 Sept, substations">
+      <div class="legend">
+        <div><span class="sw" style="background:#1f4f8f;opacity:.75"></span>Water seen by Sentinel-1, 15 Sept</div>
+        <div><span class="sw" style="background:#2f6fb0;opacity:.25;box-shadow:inset 0 0 0 1px #2f6fb0"></span>Official 100-year flood zone</div>
+        <div><span class="sw" style="background:#c2410c"></span>Substation</div>
+      </div>
+      <span class="credit">Copernicus GFM (Sentinel-1) · VÚV TGM flood zones · © OpenStreetMap contributors</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · The gap -->
+<section class="slide"><div class="pad mid">
+  <div class="eyebrow">The gap</div>
+  <h2>Everything needed to save them already existed.</h2>
+  <div class="three">
+    <div class="box"><div class="who">Copernicus EFAS</div><div class="what">The forecast</div><p>Formal flood notification for the Opava on 12 Sept, 60 hours before the water.</p></div>
+    <div class="box"><div class="who">Grid operator</div><div class="what">The names</div><p>A register of customers on life-support devices. Used for letters about planned outages.</p></div>
+    <div class="box"><div class="who">Mayor</div><div class="what">The duty</div><p>§78 Water Act: warn, evacuate, give medical care. The state checklist gives one line, and no names.</p></div>
+  </div>
+  <p class="gapline">They never touch. <em>FirstReach connects them, in minutes, before the power goes.</em></p>
+  <p class="foot">Built for the town flood commission and the response teams. Challenge #2, EU Space for Peace &amp; Resilience.</p>
+</div></section>
+
+<!-- 3–11 · The app: the satellite, the map, then each person as the handoff reaches them (demo.html) -->
+<section class="slide embed"><iframe src="demo.html?embed#1" title="App demo 1 of 9" loading="eager"></iframe></section>
+<section class="slide embed"><iframe src="demo.html?embed#2" title="App demo 2 of 9" loading="eager"></iframe></section>
+<section class="slide embed"><iframe src="demo.html?embed#3" title="App demo 3 of 9" loading="eager"></iframe></section>
+<section class="slide embed"><iframe src="demo.html?embed#4" title="App demo 4 of 9" loading="eager"></iframe></section>
+<section class="slide embed"><iframe src="demo.html?embed#5" title="App demo 5 of 9" loading="eager"></iframe></section>
+<section class="slide embed"><iframe src="demo.html?embed#6" title="App demo 6 of 9" loading="eager"></iframe></section>
+<section class="slide embed"><iframe src="demo.html?embed#7" title="App demo 7 of 9" loading="eager"></iframe></section>
+<section class="slide embed"><iframe src="demo.html?embed#8" title="App demo 8 of 9" loading="eager"></iframe></section>
+<section class="slide embed"><iframe src="demo.html?embed#9" title="App demo 9 of 9" loading="eager"></iframe></section>
+
+<!-- 6 · Space data is the engine -->
+<section class="slide"><div class="engine">
+  <div class="pad" style="padding-right:56px">
+    <div class="eyebrow">Space data is the engine</div>
+    <h2>Each stage starts from an EU space signal.</h2>
+    <div class="chain">
+      <div class="stage"><div class="when">60 h before</div><div><div class="what"><b>EFAS forecasts the river.</b> FirstReach names who loses power and ranks them.</div>
+        <div class="src"><span class="tag built">Built · Copernicus EFAS</span><span class="tag next">Next · GHSL: who isn't registered</span></div></div></div>
+      <div class="stage"><div class="when">During</div><div><div class="what"><b>Each Sentinel-1 pass shows the water.</b> Routes re-plan; cut-off people go to the boat team.</div>
+        <div class="src"><span class="tag built">Built · Sentinel-1 via GFM</span><span class="tag next">Next · all 7 passes, EMS maps in town</span></div></div></div>
+      <div class="stage"><div class="when">Grid down</div><div><div class="what"><b>Power and mobile networks fail.</b> The warning still reaches the person; crews stay connected.</div>
+        <div class="src"><span class="tag next">Next · Galileo EWSS</span><span class="tag next">Next · GOVSATCOM</span></div></div></div>
+    </div>
+    <p class="foot">Without Copernicus there is no list until the power is already out.</p>
+  </div>
+  <div class="map">
+    <img src="krnov-map.svg" alt="Krnov: flood zone, Sentinel-1 water, substations, registered people">
+    <div class="honest"><b>What the satellite sees</b>Sentinel-1 radar sees the open floodplain, day or night, through cloud. Inside towns it is blind, so FirstReach keeps the official flood zone there, and adds Copernicus EMS maps next.</div>
+    <div class="legend">
+      <div><span class="sw" style="background:#1f4f8f;opacity:.75"></span>Water seen by Sentinel-1, 15 Sept</div>
+      <div><span class="sw" style="background:#2f6fb0;opacity:.25;box-shadow:inset 0 0 0 1px #2f6fb0"></span>Official 100-year flood zone</div>
+      <div><span class="sw" style="background:#c2410c"></span>Substation</div>
+      <div><span class="sw" style="background:#0e7c74;border-radius:50%"></span>Person on the register (fictional)</div>
+    </div>
+    <span class="credit">Copernicus GFM (Sentinel-1) · VÚV TGM flood zones · © OpenStreetMap contributors</span>
+  </div>
+</div></section>
+
+<!-- 7 · Who gets what -->
+<section class="slide"><div class="pad mid">
+  <div class="eyebrow">Value for government and every party</div>
+  <h2>Each party gets what it is measured on.</h2>
+  <table>
+    <tr><th>Party</th><th>Measured on</th><th>FirstReach gives them</th></tr>
+    <tr><td>Mayor, flood commission</td><td class="k">§78 Water Act: warn, evacuate, medical care</td><td>A ranked, named list the moment EFAS warns; every call logged as proof the duty was met</td></tr>
+    <tr><td>Fire and rescue (HZS)</td><td class="k">People rescued and evacuated</td><td>Visits planned inside the 60-hour window, dry routes, cut-off people sent straight to boats</td></tr>
+    <tr><td>Ambulance (ZZS)</td><td class="k">20-minute arrival standard</td><td>Transfers done while the roads are still open</td></tr>
+    <tr><td>Grid operator</td><td class="k">EU CER Directive resilience measures</td><td>Its register finally useful in an emergency; names released only for the alert area, every access logged</td></tr>
+    <tr><td>Ministry, EU</td><td class="k">Disaster Resilience Goals "Alert", "Anticipate"</td><td>Minutes from a Copernicus warning to a named list, per event</td></tr>
+    <tr><td>The person</td><td class="k">Staying alive at home</td><td>A call before the power goes; a battery, oxygen or a transfer arranged</td></tr>
+  </table>
+</div></section>
+
+<!-- 8 · Why new, who pays -->
+<section class="slide"><div class="pad mid">
+  <div class="eyebrow">Why it's new · who pays</div>
+  <h2>Others find people after the disaster. We reach them before it.</h2>
+  <div class="cmp">
+    <div class="box"><div class="who">USA · HHS emPOWER</div><div class="big">3–4 h</div><p>for a named list, after the disaster starts. Florida robocalled 45,000 people to find 169.</p></div>
+    <div class="box"><div class="who">France · town-hall register</div><div class="big">Opt-in</div><p>A list in the town hall, with no link to any forecast or to the grid.</p></div>
+    <div class="box us"><div class="who">FirstReach</div><div class="big">Minutes</div><p>A ranked, named list from the Copernicus warning, before the outage, re-planned as satellites see the water.</p></div>
+  </div>
+  <div class="biz">
+    <div><b>Buyer</b>The region, for its municipalities, from the crisis-management budget.</div>
+    <div><b>Co-funding</b>Grid operators, as an EU CER Directive resilience measure.</div>
+    <div><b>Path</b>Pilot on the Opava → Moravian-Silesian Region → all Czech distributors → EU countries with a register.</div>
+  </div>
+  <p class="foot">Business model is a proposal, not yet validated with a customer.</p>
+</div></section>
+
+<!-- 9 · Next -->
+<section class="slide"><div class="pad mid">
+  <div class="eyebrow">Where it goes next</div>
+  <h2>From one flood in Krnov to every EU flood.</h2>
+  <div class="road">
+    <div class="box"><div class="who">Copernicus · Sentinel-1</div><div class="what">Every pass re-plans</div><p>Seven real passes over Krnov, 13–21 Sept 2024. Each one rechecks every task automatically.</p></div>
+    <div class="box"><div class="who">Copernicus · EMS</div><div class="what">Water inside towns</div><p>Rapid-mapping extents where radar is blind.</p></div>
+    <div class="box"><div class="who">JRC · GHSL</div><div class="what">Who isn't on the list</div><p>Residents in the zone vs registered people: the gap the town must find.</p></div>
+    <div class="box"><div class="who">Galileo · EWSS</div><div class="what">Warn without networks</div><p>When power and mobile networks fail, warnings broadcast from space. Service timing to be confirmed.</p></div>
+  </div>
+  <p class="foot">Built today: EFAS warning → named list → calls → teams and routes → Sentinel-1 recheck → water rescue. Everything on this slide is next.</p>
+</div></section>
+
+<!-- 10 · Team and ask -->
+<section class="slide"><div class="pad mid">
+  <div class="eyebrow">Team</div>
+  <h2>Full-stack builders, 48 hours, one working platform.</h2>
+  <div class="team">
+    <div class="box"><div class="what">[Name]</div><p>[Role, one line]</p></div>
+    <div class="box"><div class="what">[Name]</div><p>[Role, one line]</p></div>
+    <div class="box"><div class="what">[Name]</div><p>[Role, one line]</p></div>
+    <div class="box"><div class="what">[Name]</div><p>[Role, one line]</p></div>
+  </div>
+  <div class="ask">The ask: <span>a pilot with one town on the Opava and the regional fire service, before next flood season.</span></div>
+  <p class="foot">FirstReach · CASSINI Hackathon 2026 · Challenge #2</p>
+</div></section>
+
+<div class="pager" id="pager"></div>
+</div></div>
+<script>
+  const slides = [...document.querySelectorAll('.slide')]
+  const deck = document.getElementById('deck'), pager = document.getElementById('pager')
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1)) || 1) - 1))
+  // fill the whole window: width scales to the screen, height follows its aspect ratio
+  const fit = () => { const k = innerWidth / 1600; deck.style.height = `${innerHeight / k}px`; deck.style.transform = `scale(${k})` }
+  const show = (n) => {
+    i = Math.max(0, Math.min(slides.length - 1, n))
+    slides.forEach((s, j) => {
+      s.classList.toggle('on', j === i)
+      s.querySelectorAll('video').forEach((v) => { if (j === i) { v.currentTime = 0; v.play().catch(() => {}) } else v.pause() })
+    })
+    pager.textContent = `${i + 1} / ${slides.length}`
+    history.replaceState(null, '', '#' + (i + 1))
+  }
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1) }
+    if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1) }
+    if (e.key === 'Home') show(0)
+    if (e.key === 'End') show(slides.length - 1)
+    if (e.key === 'f') document.documentElement.requestFullscreen?.()
+  })
+  addEventListener('click', (e) => { if (e.target.tagName !== 'VIDEO') show(i + (e.clientX > innerWidth / 3 ? 1 : -1)) })
+  const q = new URLSearchParams(location.search)
+  if (q.has('print')) { // ?print=1,2,6-10 prints those slides, one per page
+    document.documentElement.classList.add('print'); document.body.classList.add('print')
+    const want = new Set((q.get('print') || '').split(',').flatMap((r) => { const [a, b] = r.split('-').map(Number); return a ? Array.from({ length: (b || a) - a + 1 }, (_, k) => a + k) : [] }))
+    slides.forEach((s, j) => { if (want.size && !want.has(j + 1)) s.classList.add('skip') })
+  }
+  addEventListener('resize', fit)
+  fit(); show(i)
+</script>
+</body>
+</html>

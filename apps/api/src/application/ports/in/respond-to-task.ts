@@ -4,6 +4,8 @@ import type { Task, TaskEvent } from "../../../domain/task.js";
 
 /** Everything a responder or dispatcher can do to a task, in one port. */
 export type TaskAction =
+  | { action: "acknowledge"; organisationId: string }
+  | { action: "accept"; etaMinutes?: number }
   | { action: "claim"; teamId?: string }
   | { action: "assign"; teamId: string }
   | { action: "start" }

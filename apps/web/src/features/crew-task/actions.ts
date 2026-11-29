@@ -34,6 +34,7 @@ export const taskAction = async (taskId: string, body: TaskActionRequest) => {
   if (result.ok) {
     revalidatePath("/crew");
     revalidatePath("/incidents");
+    revalidatePath("/incidents", "layout");
     revalidatePath("/alerts", "layout");
   }
   return result;

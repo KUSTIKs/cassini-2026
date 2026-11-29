@@ -1,4 +1,7 @@
 import { ReplayUseCase } from "./replay.js";
+import { GetIncidentWorkspaceUseCase } from "./incident-workspace.js";
+import { InMemoryDirectoryRepository } from "../../adapters/out/memory/repositories.js";
+import { InMemoryIncidentCoordinationRepository } from "../../adapters/out/memory/incident-coordination-repository.js";
 import type { ReplayStore } from "../ports/out/replay-store.js";
 import { REPLAY_START } from "../../domain/replay.js";
 import { readFileSync } from "node:fs";
@@ -153,10 +156,16 @@ describe("Flow 2 on the Krnov 2024 data", () => {
     expect(await alerts.findActive(krnovId)).toBeNull();
     await seek("2024-09-12T06:00:00Z");
     const opened = (await alerts.findActive(krnovId))!;
+    const workspace = new GetIncidentWorkspaceUseCase({ ...repos, ...flow3, alerts,
+      directory: new InMemoryDirectoryRepository(), coordination: new InMemoryIncidentCoordinationRepository() });
+    const initial = await workspace.execute(officer, opened.id);
+    expect(initial).toMatchObject({ people: 29, notContacted: 29, needsHelp: 0, requests: [],
+      attention: { awaitingAcknowledgement: 0, awaitingAssignment: 0, awaitingAcceptance: 0, inProgress: 0 } });
     const first = opened.people[0]!.personId;
     const demoStatus = new SetContactStatusUseCase({ ...repos, ...flow3, alerts, newId, clock: async () => (await store.time())! });
     await demoStatus.execute(officer, { alertId: opened.id, personId: first, state: "needs_help", bring: ["oxygen"] });
     expect(flow3.contacts.items[0]!.at).toEqual(new Date("2024-09-12T06:00:00Z"));
+    expect((await workspace.execute(officer, opened.id)).attention.awaitingAcknowledgement).toBe(1);
     await seek("2024-09-13T12:00:00Z");
     const later = (await alerts.findActive(krnovId))!;
     expect(later.id).toBe(opened.id);
@@ -174,7 +183,9 @@ describe("Flow 2 on the Krnov 2024 data", () => {
     expect(flow3.audit.items).toHaveLength(0);
     expect(signals.items.size).toBe(0);
     await seek("2024-09-12T06:00:00Z");
-    expect((await alerts.findActive(krnovId))!.id).not.toBe(opened.id);
+    const restarted = (await alerts.findActive(krnovId))!;
+    expect(restarted.id).not.toBe(opened.id);
+    expect(await workspace.execute(officer, restarted.id)).toMatchObject({ people: 29, notContacted: 29, requests: [] });
     expect((await repos.users.get(officer.id))!.grants).toEqual(officer.grants);
   });
 

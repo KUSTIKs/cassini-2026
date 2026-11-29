@@ -40,8 +40,8 @@ export type QueueGroup = { id: string; title: string; tasks: QueueTask[] };
 
 /** Splits the queue the way a team reads it: our work, cut-off people, open in the area, other teams. */
 export const groupQueue = (tasks: QueueTask[]): QueueGroup[] => {
-  const mine = tasks.filter((t) => t.access.progress);
-  const rest = tasks.filter((t) => !t.access.progress);
+  const mine = tasks.filter((t) => t.access.progress || t.access.accept);
+  const rest = tasks.filter((t) => !t.access.progress && !t.access.accept);
   const water = rest.filter((t) => t.response.state === "open" && t.response.escalation);
   const open = rest.filter((t) => t.response.state === "open" && !t.response.escalation);
   const others = rest.filter((t) => t.response.state !== "open");

@@ -1,4 +1,4 @@
-import { taskAccess, teamsOf, requiredCapability, type User } from "../../domain/access.js";
+import { canManageOrganisation, taskAccess, teamsOf, requiredCapability, type User } from "../../domain/access.js";
 import { DomainValidationError } from "../../domain/errors.js";
 import { covers, orgById, teamById, type Team } from "../../domain/response.js";
 import { advanceTask, assignTask, escalateToWaterRescue, type Task, type TaskEvent } from "../../domain/task.js";
@@ -9,6 +9,7 @@ import type { DirectoryRepository } from "../ports/out/directory-repository.js";
 import type { IdGenerator } from "../ports/out/runtime.js";
 import type { TaskRepository } from "../ports/out/task-repository.js";
 import type { UserRepository } from "../ports/out/user-repository.js";
+import type { AlertRepository } from "../ports/out/alert-repository.js";
 
 type Deps = {
   tasks: TaskRepository;
@@ -17,6 +18,7 @@ type Deps = {
   users: UserRepository;
   clock: () => Date | Promise<Date>;
   newId: IdGenerator;
+  alerts?: AlertRepository;
 };
 
 const STATUS_TEXT = { start: "On the way", arrive: "On scene", finish: "Done" } as const;
@@ -32,6 +34,8 @@ export class RespondToTaskUseCase implements RespondToTask {
   async execute(actor: User, input: { taskId: string } & TaskAction) {
     const task = await this.deps.tasks.get(input.taskId);
     if (!task) throw new NotFoundError("Task", input.taskId);
+    if (this.deps.alerts && (await this.deps.alerts.get(task.alertId))?.status !== "active")
+      throw new DomainValidationError("This incident is no longer active.");
     const dir = await this.deps.directory.load();
     const access = taskAccess(actor, task, dir);
     if (!access.see) throw new NotFoundError("Task", input.taskId);
@@ -53,17 +57,44 @@ export class RespondToTaskUseCase implements RespondToTask {
     let next: Task;
     let ev: TaskEvent;
     switch (input.action) {
+      case "acknowledge": {
+        const org = orgById(dir, input.organisationId);
+        if (!org || !covers(org, task.municipalityId) || !canManageOrganisation(actor, org.id))
+          throw new ForbiddenError("You can't acknowledge requests for this organisation.");
+        if (task.teamId && teamById(dir, task.teamId)?.organisationId !== org.id)
+          throw new ForbiddenError("This task is already assigned to another organisation.");
+        if (task.acknowledgement?.organisationId === org.id) return { task, event: event("acknowledged", task) };
+        if (!access.acknowledge) throw new ForbiddenError("This request has already been acknowledged or assigned.");
+        next = { ...task, acknowledgement: { organisationId: org.id, actorId: actor.id, at: now }, updatedAt: now };
+        ev = event("acknowledged", next, { text: `${org.name} acknowledged the assistance request` });
+        break;
+      }
+      case "accept": {
+        if (task.acceptance && teamsOf(actor).includes(task.teamId ?? "")) return { task, event: event("accepted", task) };
+        if (!access.accept) throw new ForbiddenError("Only the assigned team can accept this assignment.");
+        if (input.etaMinutes !== undefined && (!Number.isInteger(input.etaMinutes) || input.etaMinutes < 1 || input.etaMinutes > 1440))
+          throw new DomainValidationError("ETA must be between 1 and 1440 minutes.");
+        next = { ...task,
+          acknowledgement: task.acknowledgement ?? { organisationId: teamById(dir, task.teamId)!.organisationId, actorId: actor.id, at: now },
+          acceptance: { actorId: actor.id, at: now, expectedArrivalAt: input.etaMinutes ? new Date(now.getTime() + input.etaMinutes * 60_000) : null }, updatedAt: now };
+        ev = event("accepted", next, { text: `Team accepted the assignment${input.etaMinutes ? `; ETA ${input.etaMinutes} min` : ""}` });
+        break;
+      }
       case "claim": {
         if (!access.claim) throw new ForbiddenError("Your team can't take this task.");
         const mine = teamsOf(actor).map((id) => teamById(dir, id)).filter((t): t is Team => t !== null);
         const chosen = team(input.teamId ? mine.find((t) => t.id === input.teamId) ?? null : mine[0] ?? null, "You're not in a team that can take this.");
-        next = assignTask(task, chosen.id, now);
-        ev = event("assigned", next, { text: `${chosen.name} took the task` });
+        next = { ...assignTask(task, chosen.id, now),
+          acknowledgement: task.acknowledgement ?? { organisationId: chosen.organisationId, actorId: actor.id, at: now },
+          acceptance: { actorId: actor.id, at: now, expectedArrivalAt: null } };
+        ev = event("accepted", next, { text: `${chosen.name} took and accepted the task` });
         break;
       }
       case "assign": {
         if (!access.assign) throw new ForbiddenError("Only dispatchers assign tasks.");
         const chosen = team(teamById(dir, input.teamId), "Unknown team.");
+        if (!canManageOrganisation(actor, chosen.organisationId) || task.acknowledgement?.organisationId !== chosen.organisationId)
+          throw new ForbiddenError("Assign a team from the organisation that acknowledged this request.");
         next = assignTask(task, chosen.id, now);
         ev = event("assigned", next, { text: `Assigned to ${chosen.name}` });
         break;

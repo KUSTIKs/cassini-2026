@@ -270,6 +270,27 @@ The demo is **2–3 minutes**: slide → alert → click 2 people → one task w
 - [x] Where the GFM polygon comes from: EODC's public GFM STAC, no account needed (decided 28 Nov).
 - [ ] Hosting for the judges (a live URL is needed on TAIKAI).
 
+### Incident coordination and explicit acknowledgement
+
+`/incidents/[id]` is the operational workspace for the existing municipality-scoped alert; it does not create a
+second incident for the same warning or merge municipalities. Forecast and observed signals retain their meanings.
+`incident_coordination` stores the named lead, summary and coordination journal, keyed to the alert with cascade
+deletion on replay reset. Municipality officers and regional admins can claim or explicitly take over coordination;
+version checks prevent stale handovers/summary edits. Dispatchers and responders can follow incidents in their area.
+The grid view exposes aggregate information and hides individual requests and their attention counters.
+
+Task acknowledgement (organisation, actor, time) and team acceptance (actor, time, optional expected arrival) are
+separate from lifecycle state. Dispatch acknowledges before assigning within the responsible organisation. Only
+the assigned team accepts; status progression requires acceptance, while existing en-route/on-scene jobs may
+continue. Self-claim explicitly acknowledges and accepts together. Reassignment clears acceptance; escalation to
+water rescue clears acknowledgement and acceptance so responsibility cannot silently carry over.
+
+Migration 0009 adds these receipt fields, the coordination table and a task revision counter. Task compare-and-save
+uses the revision as well as updated time: the shared replay clock can stand still during competing updates.
+The workspace and task actions are behind session middleware and application/domain permissions. This slice has
+no delivery channel, acknowledgement timeout or background escalation worker. Coordination history is shared;
+individual task timelines continue to hold detailed response events.
+
 ### Crew routing integration status
 
 The crew view at `/crew` reads the same Postgres tasks created by mayor call outcomes and locations from the

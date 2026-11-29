@@ -81,6 +81,8 @@
 .assign { display: flex; gap: 6px; }
 .assign select { flex: 1; min-width: 0; height: var(--control); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); padding: 0 8px; }
 .inlineForm, .inlineForm label { display: grid; gap: 8px; font-size: var(--fs-sm); color: var(--text-muted); }
+.inlineForm input, .inlineForm select { width: 100%; height: var(--control); padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: var(--fs-base); }
+.inlineForm input:focus-visible, .inlineForm select:focus-visible, .inlineForm textarea:focus-visible, .assign select:focus-visible { outline: none; border-color: var(--accent); }
 .inlineForm textarea { width: 100%; padding: 8px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); resize: vertical; font: inherit; }
 .timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .timeline li { display: grid; gap: 1px; font-size: var(--fs-sm); padding-left: 10px; border-left: 2px solid var(--border); }

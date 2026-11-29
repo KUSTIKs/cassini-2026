@@ -14,6 +14,8 @@ export const REPLAY = {
   normalDay: new Date("2024-09-11T12:00:00Z"),
   efasNotification: new Date("2024-09-12T06:00:00Z"), // issue time assumed in the efas fixture
   crewsDispatched: new Date("2024-09-13T10:00:00Z"),
+  /** After the EFAS-expected arrival: the forecast zone now closes roads. */
+  waterDue: new Date("2024-09-14T06:00:00Z"),
   satelliteUpdate: new Date("2024-09-15T12:00:00Z"),
 } as const;
 

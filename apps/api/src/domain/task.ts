@@ -22,6 +22,9 @@ export type Escalation = {
 };
 
 export type Task = {
+  readonly revision?: number;
+  readonly acknowledgement?: { organisationId: string; actorId: string; at: Date } | null;
+  readonly acceptance?: { actorId: string; at: Date; expectedArrivalAt: Date | null } | null;
   readonly id: string;
   readonly alertId: string;
   readonly municipalityId: string;
@@ -61,7 +64,7 @@ export const openOrUpdateTask = (
 export const assignTask = (task: Task, teamId: string, now: Date): Task => {
   if (task.state === "done") throw new DomainValidationError("This task is already done.");
   if (task.teamId === teamId) return task;
-  return { ...task, teamId, assignedAt: now, state: "assigned", updatedAt: now };
+  return { ...task, teamId, assignedAt: now, state: "assigned", acceptance: null, updatedAt: now };
 };
 
 const NEXT: Record<TaskState, readonly TaskState[]> = {
@@ -92,13 +95,13 @@ export const escalateToWaterRescue = (task: Task, ctx: { now: Date; reason: stri
   if (task.state === "done") throw new DomainValidationError("This task is already done.");
   if (task.escalation) return task;
   return {
-    ...task, state: "open", teamId: null, assignedAt: null, updatedAt: ctx.now,
+    ...task, state: "open", teamId: null, assignedAt: null, acknowledgement: null, acceptance: null, updatedAt: ctx.now,
     escalation: { kind: "water_rescue", reason: ctx.reason, at: ctx.now, walkRemainingM: ctx.walkRemainingM },
   };
 };
 
 /** One line of a task's timeline: what everyone involved (mayor, dispatcher, team) sees happen. */
-export type TaskEventKind = "created" | "needs_updated" | "assigned" | "status" | "escalated" | "position" | "note";
+export type TaskEventKind = "created" | "needs_updated" | "acknowledged" | "accepted" | "assigned" | "status" | "escalated" | "position" | "note";
 export type TaskEvent = {
   readonly id: string;
   readonly taskId: string;

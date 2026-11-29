@@ -19,6 +19,8 @@ export const TaskBoard = ({ tasks, now, hrefFor }: { tasks: QueueTask[]; now: st
             <Link key={t.task.id} href={hrefFor(t.task.id)} className={styles.card} data-cutoff={(!!t.response.escalation && state === "open") || undefined}>
               <span className={styles.title}>{taskLabel(t)}{t.person && <span className={styles.muted}> · {needsLabel(t)}</span>}</span>
               <span className={styles.muted}>{taskContext(t)}</span>
+              {state === "open" && <span className={styles.muted}>{t.response.acknowledgement ? "Dispatch acknowledged" : "Needs acknowledgement"}</span>}
+              {state === "assigned" && <span className={styles.muted}>{t.response.acceptance ? "Team accepted" : "Awaiting team acceptance"}</span>}
               {t.response.escalation && (
                 <span className={styles.cutoff}>{state === "open" ? "Cut off: needs a boat team" : "Cut off: by boat"}</span>
               )}

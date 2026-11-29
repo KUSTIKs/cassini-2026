@@ -20,7 +20,9 @@ export type RouteHazardSelection = {
 export function selectRouteHazards(signals: readonly HazardSignal[], now: Date): RouteHazardSelection {
   const active = activeAt(signals, now).filter((s) => ROAD_BLOCKING_KINDS.includes(s.kind));
   const observed = active.filter((s) => s.stage === "observed");
-  const forecast = active.filter((s) => s.stage === "forecast");
+  // A forecast closes roads only once its water is due: before that the roads are dry, and that
+  // window is exactly when crews should reach people inside the zone.
+  const forecast = active.filter((s) => s.stage === "forecast" && waterDue(s, now));
   if (observed.length > 0) return { basis: "observed", signals: byId([...observed, ...forecast]) };
   if (forecast.length > 0) return { basis: "forecast", signals: byId(forecast) };
   return { basis: "none", signals: [] };
@@ -49,6 +51,10 @@ export function rerouteReason(route: TaskRoute, selection: RouteHazardSelection)
   if (removed.length === 0) return `Now also avoids ${labels(added)}`;
   return `Flood areas updated; now avoids ${labels(selection.signals)}`;
 }
+
+/** Crews start avoiding a forecast zone this long before its water is expected, so no trip ends in it. */
+export const FORECAST_ROAD_MARGIN_MS = 3 * 60 * 60 * 1000;
+const waterDue = (s: HazardSignal, now: Date) => s.expectedAt === null || s.expectedAt.getTime() - FORECAST_ROAD_MARGIN_MS <= now.getTime();
 
 function byId(signals: HazardSignal[]): HazardSignal[] {
   return [...signals].sort((a, b) => a.id.localeCompare(b.id));

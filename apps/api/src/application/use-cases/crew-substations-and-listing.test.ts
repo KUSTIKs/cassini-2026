@@ -78,7 +78,7 @@ describe("ListOpenTasksUseCase (their roles)", () => {
     const { list } = await setup();
     const all = await list.execute(ADMIN, {});
     expect(all.length).toBe(6);
-    expect(all.every((v) => v.person === null && v.access.assign)).toBe(true);
+    expect(all.every((v) => v.person === null && (v.access.acknowledge || v.access.assign))).toBe(true);
     expect(await list.execute(GRID, {})).toEqual([]);
   });
 });
