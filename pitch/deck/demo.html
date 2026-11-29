@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FirstReach · the app in 60 seconds</title>
+<style>
+  :root { --ink: #16191d; --muted: #6b7178; --line: #e6e8ea; --teal: #0e7c74; --teal-soft: #e2f3f1; --red: #b42318; --bg: #fbfbfa; --water: #1f4f8f; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #fbfbfa; overflow: hidden; }
+  body { font: 16px/1.45 Inter, "Noto Sans", system-ui, sans-serif; color: var(--ink); }
+  .viewport { position: fixed; inset: 0; }
+  .deck { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; }
+  .beat { position: absolute; inset: 0; background: var(--bg); overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s linear .4s; }
+  .beat.on { opacity: 1; visibility: visible; transition: opacity .4s ease; }
+  .eyebrow { font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); }
+
+  /* the handoff chain, same on every app beat */
+  .chain { position: absolute; left: 48px; right: 48px; top: 30px; display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; z-index: 3; }
+  .chain i { font-style: normal; padding: 6px 12px; border-radius: 999px; background: #eef0f2; color: #8a9097; }
+  .chain i.done { color: #3d434a; }
+  .chain i.now { background: var(--teal); color: #fff; }
+  .chain i.sat { box-shadow: inset 0 0 0 1.5px #9ccfc9; }
+  .chain b { color: #c3c7cc; font-weight: 400; }
+
+  /* app beats: who + what on the left, the real screen on the right */
+  .app { display: grid; grid-template-columns: 360px 1fr; height: 100%; padding-top: 70px; }
+  .who { padding: 40px 32px 40px 48px; display: flex; flex-direction: column; }
+  .role { display: flex; align-items: center; gap: 12px; }
+  .avatar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--teal-soft); color: #0a6660; font-weight: 700; font-size: 18px; }
+  .role .name { font-size: 22px; font-weight: 700; letter-spacing: -.01em; line-height: 1.15; }
+  .role .org { font-size: 14px; color: var(--muted); }
+  .gets { margin-top: 26px; padding: 14px 16px; border-radius: 12px; background: #fff; box-shadow: 0 1px 0 var(--line), 0 8px 24px rgb(0 0 0 / .06); font-size: 15px; }
+  .gets small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .does { margin-top: 22px; font-size: 24px; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
+  .does em { font-style: normal; color: var(--teal); }
+  .space { margin-top: auto; font-size: 13px; color: var(--muted); }
+  .space b { color: #0a6660; }
+  .screen { position: relative; padding: 24px 40px 40px 0; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .screen img, .screen video { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 14px; box-shadow: 0 24px 60px rgb(0 0 0 / .16), 0 0 0 1px rgb(0 0 0 / .06); display: block; background: #fff; }
+
+  /* satellite beat */
+  .sat { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: 100%; }
+  .sat figure { position: relative; margin: 0; overflow: hidden; }
+  .sat img { width: 100%; height: 100%; object-fit: cover; filter: contrast(1.08); }
+  .sat figcaption { position: absolute; left: 28px; bottom: 26px; color: #fff; text-shadow: 0 1px 8px rgb(0 0 0 / .6); }
+  .sat figcaption b { display: block; font-size: 30px; letter-spacing: -.02em; }
+  .sat figcaption span { font-size: 15px; opacity: .9; }
+  .sat .head { position: absolute; left: 48px; top: 40px; z-index: 2; color: #fff; text-shadow: 0 1px 10px rgb(0 0 0 / .7); }
+  .sat .head h2 { margin-top: 10px; font-size: 44px; letter-spacing: -.025em; line-height: 1.05; max-width: 760px; }
+  .sat .head .eyebrow { color: #7fd6cc; }
+  .sat .divider { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #fff; box-shadow: 0 0 12px rgb(0 0 0 / .4); }
+  .credit { position: absolute; right: 12px; bottom: 8px; font-size: 11px; color: #e9ecef; background: rgb(0 0 0 / .45); padding: 2px 7px; border-radius: 4px; z-index: 2; }
+
+  .swipe { position: absolute; inset: 0; --x: 50%; }
+  .swipe img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: contrast(1.1); }
+  .swipe .after { clip-path: inset(0 0 0 var(--x)); }
+  .swipe .divider { position: absolute; top: 0; bottom: 0; left: var(--x); width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 14px rgb(0 0 0 / .5); }
+  .beat.on .swipe { animation: sweep 4.2s cubic-bezier(.65,0,.35,1) .5s both; }
+  .still .beat.on .swipe { animation: none; }
+  @property --x { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+  @keyframes sweep { from { --x: 100%; } to { --x: 38%; } }
+  .tag { position: absolute; bottom: 30px; color: #fff; text-shadow: 0 1px 8px rgb(0 0 0 / .8); }
+  .tag.l { left: 40px; } .tag.r { right: 40px; text-align: right; }
+  .tag b { display: block; font-size: 28px; letter-spacing: -.02em; }
+  .tag span { font-size: 15px; }
+  .sathead { position: absolute; left: 0; right: 0; top: 0; padding: 40px 48px 70px; background: linear-gradient(to bottom, rgb(0 0 0 / .62), transparent); color: #fff; }
+  .sathead h2 { margin-top: 10px; font-size: 44px; letter-spacing: -.025em; line-height: 1.05; max-width: 900px; }
+  .sathead .eyebrow { color: #7fd6cc; }
+  /* map beat */
+  .mapbeat { display: grid; grid-template-columns: 520px 1fr; height: 100%; }
+  .mapbeat .copy { padding: 72px 40px 48px 64px; display: flex; flex-direction: column; }
+  .mapbeat h2 { margin-top: 14px; font-size: 44px; line-height: 1.06; letter-spacing: -.025em; }
+  .steps { margin-top: 34px; display: grid; gap: 16px; }
+  .steps div { display: flex; gap: 14px; align-items: baseline; font-size: 20px; }
+  .steps b { font-size: 34px; letter-spacing: -.02em; min-width: 90px; }
+  .steps span { color: var(--muted); }
+  .mapbeat .map { position: relative; }
+  .mapbeat .map img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .legend { position: absolute; left: 24px; bottom: 24px; background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 30px rgb(0 0 0 / .12); display: grid; gap: 7px; font-size: 13.5px; }
+  .legend div { display: flex; gap: 9px; align-items: center; }
+  .sw { width: 13px; height: 13px; border-radius: 3px; flex: none; }
+  .pager { position: absolute; right: 24px; bottom: 14px; font-size: 12px; color: #9aa0a6; z-index: 5; }
+  .print html, .print body { overflow: visible; height: auto; }
+  .print .viewport { position: static; }
+  .print .deck { position: static; transform: none !important; height: auto !important; }
+  .print .beat { position: relative; opacity: 1; visibility: visible; width: 1600px; height: 900px; break-after: page; transition: none; }
+  .print .chain, .print .pager { display: none; }
+  .print .beat .chain-print { display: flex; }
+  @page { size: 1600px 900px; margin: 0; }
+</style>
+</head>
+<body>
+<div class="viewport"><div class="deck" id="deck">
+
+<!-- 1 · the satellite: one area, before | after, the divider sweeps across -->
+<section class="beat" data-ms="6500">
+  <div class="swipe">
+    <img src="assets/s1-krnov-2024-09-03.png" alt="Sentinel-1 radar, Krnov, 3 Sept 2024">
+    <img class="after" src="assets/s1-krnov-2024-09-15.png" alt="Sentinel-1 radar, Krnov, 15 Sept 2024">
+    <div class="divider"></div>
+    <div class="tag l"><b>3 Sept 2024</b><span>before</span></div>
+    <div class="tag r"><b>15 Sept 2024 · 05:01</b><span>same orbit · dark = flood water</span></div>
+  </div>
+  <div class="sathead"><div class="eyebrow">Copernicus · Sentinel-1 radar · Krnov</div><h2>Europe's satellites see the flood, through cloud, day or night.</h2></div>
+  <span class="credit">Contains modified Copernicus Sentinel data 2024 · TU Wien SIG0 via EODC</span>
+</section>
+
+<!-- 2 · the map -->
+<section class="beat" data-ms="6000">
+  <div class="mapbeat">
+    <div class="copy">
+      <div class="eyebrow">Copernicus EFAS → FirstReach</div>
+      <h2>The warning becomes a map of who loses power.</h2>
+      <div class="steps">
+        <div><b>60 h</b><span>EFAS warning for the Opava</span></div>
+        <div><b>1</b><span>official 100-year flood zone</span></div>
+        <div><b>2</b><span>substations inside it</span></div>
+        <div><b>29</b><span>people on life-support behind them</span></div>
+      </div>
+    </div>
+    <div class="map">
+      <img src="krnov-map.svg" alt="Krnov: flood zone, substations, people">
+      <div class="legend">
+        <div><span class="sw" style="background:#2f6fb0;opacity:.25;box-shadow:inset 0 0 0 1px #2f6fb0"></span>Official 100-year flood zone</div>
+        <div><span class="sw" style="background:#c2410c"></span>Substation</div>
+        <div><span class="sw" style="background:#0e7c74;border-radius:50%"></span>Person on the register (fictional)</div>
+        <div><span class="sw" style="background:#1f4f8f;opacity:.75"></span>Water seen by Sentinel-1, 15 Sept</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- app beats -->
+<section class="beat" data-ms="5000" data-step="1">
+  <div class="app">
+    <div class="who">
+      <div class="role"><div class="avatar">T</div><div><div class="name">Town hall</div><div class="org">Krnov flood commission</div></div></div>
+      <div class="gets"><small>Receives</small>Flood warning: Krnov · 29 people lose power</div>
+      <p class="does">The incident <em>opens itself</em> the moment Copernicus warns.</p>
+      <p class="space"><b>Space data:</b> Copernicus EFAS</p>
+    </div>
+    <div class="screen"><img src="shots/03-townhall-alert.png" alt=""></div>
+  </div>
+</section>
+
+<section class="beat" data-ms="7000" data-step="1">
+  <div class="app">
+    <div class="who">
+      <div class="role"><div class="avatar">T</div><div><div class="name">Town hall</div><div class="org">Krnov flood commission</div></div></div>
+      <div class="gets"><small>Does</small>Calls the most urgent first: one tap per call</div>
+      <p class="does">Milan needs a generator → <em>request to the response teams</em>.</p>
+      <p class="space">Ranked by hours of power left</p>
+    </div>
+    <div class="screen"><img src="shots/04b-townhall-request.png" alt=""></div>
+  </div>
+</section>
+
+<section class="beat" data-ms="6000" data-step="2">
+  <div class="app">
+    <div class="who">
+      <div class="role"><div class="avatar">D</div><div><div class="name">HZS dispatch</div><div class="org">Fire and rescue operations</div></div></div>
+      <div class="gets"><small>Receives</small>New request in your area · generator</div>
+      <p class="does">Acknowledges and <em>assigns the fire crew</em>.</p>
+      <p class="space">Names stay sealed until a team takes it</p>
+    </div>
+    <div class="screen"><img src="shots/05-dispatch-request.png" alt=""></div>
+  </div>
+</section>
+
+<section class="beat" data-ms="7000" data-step="3">
+  <div class="app">
+    <div class="who">
+      <div class="role"><div class="avatar">F</div><div><div class="name">Fire crew</div><div class="org">HZS Krnov, shift A</div></div></div>
+      <div class="gets"><small>Receives</small>Assigned to your team</div>
+      <p class="does">Roads are still dry: drives straight there and <em>delivers the generator two days before the water</em>.</p>
+      <p class="space">Acting inside the Copernicus warning window</p>
+    </div>
+    <div class="screen"><img src="shots/06b-crew-route.png" alt=""></div>
+  </div>
+</section>
+
+<section class="beat" data-ms="7000" data-step="4">
+  <div class="app">
+    <div class="who">
+      <div class="role"><div class="avatar">S</div><div><div class="name">Copernicus Sentinel-1</div><div class="org">15 Sept 2024, 05:01 pass</div></div></div>
+      <div class="gets"><small>Everyone receives</small>Satellite flood extent arrived</div>
+      <p class="does">The flood is real. Sentinel-1 shows where, and <em>every route is rechecked against the water</em>.</p>
+      <p class="space"><b>Space data:</b> Sentinel-1 via Copernicus GFM</p>
+    </div>
+    <div class="screen"><img src="shots/07b-satellite.png" alt=""></div>
+  </div>
+</section>
+
+<section class="beat" data-ms="5000" data-step="5">
+  <div class="app">
+    <div class="who">
+      <div class="role"><div class="avatar">B</div><div><div class="name">Boat team</div><div class="org">HZS Krnov, water rescue</div></div></div>
+      <div class="gets"><small>Receives</small>Cut off: needs a boat team</div>
+      <p class="does">The one we couldn't reach in time: her road ends in the water, so <em>the boat team takes it</em>.</p>
+      <p class="space">Only a team with a boat can take it</p>
+    </div>
+    <div class="screen"><img src="shots/07-boat-cutoff.png" alt=""></div>
+  </div>
+</section>
+
+<section class="beat" data-ms="5000" data-step="6">
+  <div class="app">
+    <div class="who">
+      <div class="role"><div class="avatar">T</div><div><div class="name">Town hall</div><div class="org">Krnov flood commission</div></div></div>
+      <div class="gets"><small>Receives</small>Water rescue accepted</div>
+      <p class="does">Who was helped before the water, who needed a boat: <em>everyone, on one screen</em>.</p>
+      <p class="space">Real app · Krnov replay · fictional people</p>
+    </div>
+    <div class="screen"><img src="shots/08-townhall-overview.png" alt=""></div>
+  </div>
+</section>
+
+<div class="chain" id="chain"></div>
+<div class="pager" id="pager"></div>
+</div></div>
+<script>
+  const STEPS = ['*Copernicus', 'Town hall', 'HZS dispatch', 'Fire crew', '*Sentinel-1', 'Boat team', 'Town hall']
+  const beats = [...document.querySelectorAll('.beat')]
+  const deck = document.getElementById('deck'), chain = document.getElementById('chain'), pager = document.getElementById('pager')
+  const auto = false // manual: arrow keys or click
+  let i = Math.max(0, Math.min(beats.length - 1, (parseInt(location.hash.slice(1)) || 1) - 1)), timer
+  // fill the whole window: width scales to the screen, height follows its aspect ratio
+  const fit = () => { const k = innerWidth / 1600; deck.style.height = `${innerHeight / k}px`; deck.style.transform = `scale(${k})` }
+  const show = (n) => {
+    i = Math.max(0, Math.min(beats.length - 1, n))
+    beats.forEach((b, j) => b.classList.toggle('on', j === i))
+    const step = beats[i].dataset.step
+    chain.style.display = step ? 'flex' : 'none'
+    if (step) chain.innerHTML = STEPS.map((s, k) => `<i class="${k < +step ? 'done' : k === +step ? 'now' : ''} ${s.startsWith('*') ? 'sat' : ''}">${s.replace('*', '')}</i>`).join('<b>→</b>')
+    pager.textContent = `${i + 1} / ${beats.length}`
+    if (location.hash !== '#' + (i + 1)) history.replaceState(null, '', location.search + '#' + (i + 1))
+    clearTimeout(timer); if (auto && i < beats.length - 1) timer = setTimeout(() => show(i + 1), +beats[i].dataset.ms)
+  }
+  addEventListener('keydown', (e) => { if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) show(i + 1); if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1) })
+  addEventListener('click', (e) => show(i + (e.clientX > innerWidth / 3 ? 1 : -1)))
+  if (new URLSearchParams(location.search).has('print')) {
+    document.documentElement.classList.add('print'); document.body.classList.add('print', 'still')
+    beats.forEach((b) => { const step = b.dataset.step; if (!step) return
+      const c = document.createElement('div'); c.className = 'chain chain-print'; c.style.display = 'flex'
+      c.innerHTML = STEPS.map((s, k) => `<i class="${k < +step ? 'done' : k === +step ? 'now' : ''} ${s.startsWith('*') ? 'sat' : ''}">${s.replace('*', '')}</i>`).join('<b>→</b>'); b.append(c) })
+    clearTimeout(timer)
+  }
+  addEventListener('hashchange', () => show((parseInt(location.hash.slice(1)) || 1) - 1))
+  if (new URLSearchParams(location.search).has('still')) document.body.classList.add('still')
+  if (new URLSearchParams(location.search).has('embed')) { pager.style.display = 'none'; document.body.classList.add('embed') }
+  addEventListener('resize', fit); fit(); show(i)
+</script>
+</body>
+</html>
