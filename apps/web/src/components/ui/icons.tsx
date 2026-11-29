@@ -22,3 +22,5 @@ export const AlertIcon = (p: IconProps) => <Svg {...p}><circle cx="8" cy="8" r="
 export const MapIcon = (p: IconProps) => <Svg {...p}><path d="M2.5 4l3.5-1.5 4 1.5 3.5-1.5V12L10 13.5 6 12l-3.5 1.5V4zM6 2.5V12M10 4v9.5" /></Svg>;
 export const ChevronRightIcon = (p: IconProps) => <Svg {...p}><path d="M6 3.5L10.5 8 6 12.5" /></Svg>;
 export const TownIcon = (p: IconProps) => <Svg {...p}><path d="M2.5 13.5h11M3.5 13.5V7l3-2v8.5M6.5 13.5V3.5l4 2.5v7.5M10.5 8.5h2v5" /></Svg>;
+
+export const BellIcon = (p: IconProps) => <Svg {...p}><path d="M4 11V7a4 4 0 018 0v4l1 1.5H3L4 11zM6.5 14h3" /></Svg>;

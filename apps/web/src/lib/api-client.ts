@@ -1,7 +1,7 @@
 import "server-only";
 import { IncidentWorkspaceResponse, type IncidentCoordinationRequest } from "@firstreach/contracts";
 import {
-  TaskActionResponse, TaskTimelineResponse, DirectoryResponse, FacilityDto, IncidentList, ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, type TaskActionRequest, type SaveFacilityRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
+  NotificationList, TaskActionResponse, TaskTimelineResponse, DirectoryResponse, FacilityDto, IncidentList, ReplayState, AlertDetail, AlertPersonDetail, AlertSummaryList, ApiError, AreaCandidateList, ContactUpdateResult, CreatedMunicipality, Me, MunicipalityList, MunicipalitySetup, RegisterImportResult, Session, SignalRunReport, SubstationImportResult, UserList, type CreateMunicipalityRequest, type SetContactStatusRequest, type TaskActionRequest, type SaveFacilityRequest, CrewSubstationsResponse, OpenTasksResponse, RerouteOpenTasksResponse, RouteHazardsResponse, TaskResponse, type LonLat,
 } from "@firstreach/contracts";
 import type { z } from "zod";
 import { readSessionToken } from "./session";
@@ -49,6 +49,7 @@ export const api = {
   replay: () => request("/replay", {}, ReplayState),
   seekReplay: (at: string, reset: boolean) => request("/replay/seek", json("POST", { at, reset }), ReplayState),
   me: () => request("/me", {}, Me),
+  notifications: () => request("/notifications", {}, NotificationList),
   demoUsers: () => request("/auth/demo-users", {}, UserList),
   demoSignIn: (userId: string) => request("/auth/demo-sign-in", json("POST", { userId }), Session),
   listMunicipalities: () => request("/municipalities", {}, MunicipalityList),

@@ -1,6 +1,7 @@
 import type { UserSummary } from "@firstreach/contracts";
 import { AlertIcon, BoltIcon, MapIcon, TownIcon } from "@/components/ui/icons";
 import { isOfficerOnly, isResponseOnly, officerMunicipalities } from "@/lib/roles";
+import { NotificationCenter } from "@/features/notifications/NotificationCenter";
 import { NavLink } from "./NavLink";
 import styles from "./Sidebar.module.css";
 import { UserMenu } from "./UserMenu";
@@ -15,6 +16,7 @@ export const Sidebar = ({ user }: { user: UserSummary | null }) => (
     <div className={styles.brand}>
       <span className={styles.mark} aria-hidden>F</span>
       FirstReach
+      {user && <NotificationCenter userId={user.id} />}
     </div>
     <nav aria-label="Main" className={styles.nav}>
       {user && isResponseOnly(user) ? (

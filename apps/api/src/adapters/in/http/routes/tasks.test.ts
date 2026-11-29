@@ -197,7 +197,7 @@ describe("crew routing HTTP adapter", { timeout: 30_000 }, () => {
 
   it("POST /tasks/:id/route returns the task with a route that matches the contract", async () => {
     const { call } = await signedInApp();
-    const res = await call("/tasks/T-KRN-1/route", post({ now: REPLAY.crewsDispatched.toISOString() }));
+    const res = await call("/tasks/T-KRN-1/route", post({ now: REPLAY.waterDue.toISOString() }));
     expect(res.status).toBe(200);
     const task = TaskResponse.parse(await res.json());
     expect(task.route).toMatchObject({ basis: "forecast", from: KRNOV_CREW_START, provider: "fixture" });
@@ -208,15 +208,15 @@ describe("crew routing HTTP adapter", { timeout: 30_000 }, () => {
     const bad = await call("/tasks/T-KRN-1/route", post({ now: "yesterday" }));
     expect(bad.status).toBe(400);
     expect(ApiError.parse(await bad.json()).error.code).toBe("validation_failed");
-    const missing = await call("/tasks/nope/route", post({ now: REPLAY.crewsDispatched.toISOString() }));
+    const missing = await call("/tasks/nope/route", post({ now: REPLAY.waterDue.toISOString() }));
     expect(missing.status).toBe(404);
     expect(ApiError.parse(await missing.json()).error.code).toBe("not_found");
-    expect((await call("/tasks/T-KRN-4/route", post({ now: REPLAY.crewsDispatched.toISOString() }))).status).toBe(409);
+    expect((await call("/tasks/T-KRN-4/route", post({ now: REPLAY.waterDue.toISOString() }))).status).toBe(409);
   });
 
   it("POST /tasks/reroute reports what changed after the satellite update", async () => {
     const { call } = await signedInApp();
-    await call("/tasks/T-KRN-1/route", post({ now: REPLAY.crewsDispatched.toISOString() }));
+    await call("/tasks/T-KRN-1/route", post({ now: REPLAY.waterDue.toISOString() }));
     const res = await call("/tasks/reroute", post({ now: REPLAY.satelliteUpdate.toISOString(), municipalityId: KRNOV_ID }));
     expect(res.status).toBe(200);
     const body = RerouteOpenTasksResponse.parse(await res.json());
@@ -242,7 +242,7 @@ describe("crew routing HTTP adapter", { timeout: 30_000 }, () => {
 
   it("GET /crew/substations shows the team's substations with flood status", async () => {
     const { call } = await signedInApp();
-    const res = await call(`/crew/substations?${new URLSearchParams({ now: REPLAY.crewsDispatched.toISOString(), municipalityId: KRNOV_ID })}`);
+    const res = await call(`/crew/substations?${new URLSearchParams({ now: REPLAY.waterDue.toISOString(), municipalityId: KRNOV_ID })}`);
     expect(res.status).toBe(200);
     const body = CrewSubstationsResponse.parse(await res.json());
     expect(body.substations).toMatchObject([{ osmRef: "way/55375417", status: "forecast" }]);
@@ -252,10 +252,10 @@ describe("crew routing HTTP adapter", { timeout: 30_000 }, () => {
     const { call } = await signedInApp(OTHER_OFFICER_ID);
     const open = OpenTasksResponse.parse(await (await call("/tasks/open?crewId=crew-krnov-1")).json());
     expect(open.tasks).toEqual([]);
-    const route = await call("/tasks/T-KRN-1/route", post({ now: REPLAY.crewsDispatched.toISOString() }));
+    const route = await call("/tasks/T-KRN-1/route", post({ now: REPLAY.waterDue.toISOString() }));
     expect(route.status).toBe(403);
     expect(ApiError.parse(await route.json()).error.code).toBe("forbidden");
-    const subs = await call(`/crew/substations?${new URLSearchParams({ now: REPLAY.crewsDispatched.toISOString(), municipalityId: KRNOV_ID })}`);
+    const subs = await call(`/crew/substations?${new URLSearchParams({ now: REPLAY.waterDue.toISOString(), municipalityId: KRNOV_ID })}`);
     expect(subs.status).toBe(403);
   });
   it("lets the team on a task move it forward and keeps the timeline; others are refused", async () => {

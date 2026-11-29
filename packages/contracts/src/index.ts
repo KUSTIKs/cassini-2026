@@ -564,6 +564,19 @@ export type IncidentSummary = z.infer<typeof IncidentSummary>;
 export const IncidentList = z.object({ items: z.array(IncidentSummary) });
 export type IncidentList = z.infer<typeof IncidentList>;
 
+/** What needs this person's attention, newest first; ids are stable so clients can tell what is new. */
+export const NotificationItem = z.object({
+  id: z.string(),
+  kind: z.enum(["incident", "request", "assigned", "accepted", "progress", "escalated", "satellite"]),
+  at: z.string(),
+  title: z.string(),
+  body: z.string(),
+  href: z.string(),
+});
+export type NotificationItem = z.infer<typeof NotificationItem>;
+export const NotificationList = z.object({ items: z.array(NotificationItem) });
+export type NotificationList = z.infer<typeof NotificationList>;
+
 
 // ---------- response (Flow 4): teams take tasks and report progress ----------
 export const TaskActionRequest = z.discriminatedUnion("action", [

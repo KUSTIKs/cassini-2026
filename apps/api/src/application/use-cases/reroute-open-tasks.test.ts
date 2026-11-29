@@ -37,7 +37,7 @@ const ROUTED = ["T-KRN-1", "T-KRN-2", "T-KRN-3"];
 describe("RerouteOpenTasksUseCase (fixture routing, Krnov replay)", { timeout: 60_000 }, () => {
   it("re-routes every open routed task when the satellite map arrives", async () => {
     const s = await setup();
-    for (const taskId of ROUTED) await s.plan.execute(OFFICER, { taskId, now: REPLAY.crewsDispatched });
+    for (const taskId of ROUTED) await s.plan.execute(OFFICER, { taskId, now: REPLAY.waterDue });
 
     const result = await s.reroute.execute(OFFICER, { now: REPLAY.satelliteUpdate, municipalityId: KRNOV });
 
@@ -58,16 +58,16 @@ describe("RerouteOpenTasksUseCase (fixture routing, Krnov replay)", { timeout: 6
   it("keeps the crew's original start point when re-routing", async () => {
     const s = await setup();
     const from: [number, number] = [17.685, 50.096];
-    await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.crewsDispatched, from });
+    await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.waterDue, from });
     await s.reroute.execute(OFFICER, { now: REPLAY.satelliteUpdate, municipalityId: KRNOV });
     expect((await s.tasks.findById("T-KRN-1"))!.route!.from).toEqual(from);
   });
 
   it("leaves routes alone when nothing changed, and never touches done or unrouted tasks", async () => {
     const s = await setup();
-    await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.crewsDispatched });
+    await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.waterDue });
 
-    const result = await s.reroute.execute(OFFICER, { now: REPLAY.crewsDispatched, municipalityId: KRNOV });
+    const result = await s.reroute.execute(OFFICER, { now: REPLAY.waterDue, municipalityId: KRNOV });
 
     expect(result.rerouted).toEqual([]);
     expect(result.unchanged).toEqual(["T-KRN-1"]);
@@ -92,7 +92,7 @@ describe("RerouteOpenTasksUseCase (fixture routing, Krnov replay)", { timeout: 6
       },
     };
     const s = await setup(flaky);
-    for (const taskId of ROUTED) await s.plan.execute(OFFICER, { taskId, now: REPLAY.crewsDispatched });
+    for (const taskId of ROUTED) await s.plan.execute(OFFICER, { taskId, now: REPLAY.waterDue });
     failNext = true;
 
     const result = await s.reroute.execute(OFFICER, { now: REPLAY.satelliteUpdate, municipalityId: KRNOV });

@@ -34,6 +34,7 @@ import { GetRouteHazardsUseCase } from "../application/use-cases/get-route-hazar
 import { ListCrewSubstationsUseCase } from "../application/use-cases/list-crew-substations.js";
 import { ImportRegisterUseCase } from "../application/use-cases/import-register.js";
 import { ImportSubstationsUseCase } from "../application/use-cases/import-substations.js";
+import { ListNotificationsUseCase } from "../application/use-cases/list-notifications.js";
 import { ListIncidentsUseCase } from "../application/use-cases/list-incidents.js";
 import { ListAlertsUseCase } from "../application/use-cases/list-alerts.js";
 import { ListMunicipalitiesUseCase } from "../application/use-cases/list-municipalities.js";
@@ -120,6 +121,9 @@ export const buildContainer = (config: Config) => {
     }),
     listAlerts: new ListAlertsUseCase({ alerts }),
     listIncidents: new ListIncidentsUseCase({ municipalities, alerts, contacts, tasks, directory }),
+    listNotifications: new ListNotificationsUseCase({
+      incidents: new ListIncidentsUseCase({ municipalities, alerts, contacts, tasks, directory }), tasks, directory, signals, clock: eventClock,
+    }),
     getIncidentWorkspace: new GetIncidentWorkspaceUseCase({ coordination, municipalities, alerts, contacts, tasks, users, directory }),
     updateIncidentCoordination: new UpdateIncidentCoordinationUseCase({ coordination, alerts, clock: eventClock, newId }),
     getAlert: new GetAlertUseCase({ ...repos, directory, alerts, signals, contacts, tasks, audit, clock: eventClock, newId }),

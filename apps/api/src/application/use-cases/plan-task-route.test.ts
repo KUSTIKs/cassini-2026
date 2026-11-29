@@ -51,8 +51,15 @@ describe("PlanTaskRouteUseCase (fixture routing, Krnov replay)", { timeout: 30_0
     expect(task.route).toMatchObject({ basis: "none", avoidedSignalIds: [], version: 1, rerouteReason: null });
   });
 
-  it("during the forecast window, starts at the fixed Krnov crew start and avoids the predicted zone", async () => {
-    const task = await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.crewsDispatched });
+  it("before the forecast water is due, roads are dry: the route ignores the zone and nobody is cut off", async () => {
+    const s = await setup();
+    const task = await s.plan.execute(OFFICER, { taskId: "T-KRN-2", now: REPLAY.crewsDispatched });
+    expect(task.route?.basis).toBe("none");
+    expect(task.route?.destinationInHazard).toBe(false);
+  });
+
+  it("once the forecast water is due, starts at the fixed Krnov crew start and avoids the predicted zone", async () => {
+    const task = await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.waterDue });
     const route = task.route!;
     expect(route.basis).toBe("forecast");
     expect(route.avoidedSignalIds).toEqual([KRNOV_FORECAST_SIGNAL_ID]);
@@ -60,7 +67,7 @@ describe("PlanTaskRouteUseCase (fixture routing, Krnov replay)", { timeout: 30_0
     expect(route.line.coordinates[0]).toEqual(KRNOV_CREW_START);
     expect(turf.booleanIntersects(route.line, areaOf(KRNOV_FORECAST_SIGNAL_ID))).toBe(false);
     expect(route.distanceM).toBeGreaterThan(0);
-    expect(route.computedAt).toEqual(REPLAY.crewsDispatched);
+    expect(route.computedAt).toEqual(REPLAY.waterDue);
   });
 
   it("once the satellite map is in, avoids the observed water AND keeps avoiding the forecast zone", async () => {
@@ -72,7 +79,7 @@ describe("PlanTaskRouteUseCase (fixture routing, Krnov replay)", { timeout: 30_0
   });
 
   it("when the person is inside the flood zone, drives to the last dry point and reports the rest", async () => {
-    const task = await s.plan.execute(OFFICER, { taskId: "T-KRN-2", now: REPLAY.crewsDispatched });
+    const task = await s.plan.execute(OFFICER, { taskId: "T-KRN-2", now: REPLAY.waterDue });
     const route = task.route!;
     expect(route.destinationInHazard).toBe(true);
     expect(route.to).toEqual(krnovPersonLocations()["P-102"]);
@@ -83,12 +90,12 @@ describe("PlanTaskRouteUseCase (fixture routing, Krnov replay)", { timeout: 30_0
 
   it("uses the phone position when one is given", async () => {
     const from: [number, number] = [17.685, 50.096];
-    const task = await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.crewsDispatched, from });
+    const task = await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.waterDue, from });
     expect(task.route!.from).toEqual(from);
   });
 
   it("stores the route on the task and bumps the version on each re-plan", async () => {
-    await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.crewsDispatched });
+    await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.waterDue });
     await s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.satelliteUpdate, reason: "test" });
     const saved = await s.tasks.findById("T-KRN-1");
     expect(saved!.route).toMatchObject({ version: 2, basis: "observed", rerouteReason: "test" });
@@ -96,22 +103,22 @@ describe("PlanTaskRouteUseCase (fixture routing, Krnov replay)", { timeout: 30_0
 
   it("refuses a crew start inside the flood zone", async () => {
     const inside = krnovPersonLocations()["P-102"]!;
-    await expect(s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.crewsDispatched, from: inside })).rejects.toBeInstanceOf(
+    await expect(s.plan.execute(OFFICER, { taskId: "T-KRN-1", now: REPLAY.waterDue, from: inside })).rejects.toBeInstanceOf(
       StartInHazardError,
     );
   });
 
   it("only lets people who may view the task's municipality route it (their roles, unchanged)", async () => {
-    await expect(s.plan.execute(officer("m-elsewhere"), { taskId: "T-KRN-1", now: REPLAY.crewsDispatched })).rejects.toBeInstanceOf(
+    await expect(s.plan.execute(officer("m-elsewhere"), { taskId: "T-KRN-1", now: REPLAY.waterDue })).rejects.toBeInstanceOf(
       ForbiddenError,
     );
     const admin: User = { ...OFFICER, grants: [{ role: "regional_admin", municipalityId: null }] };
-    expect((await s.plan.execute(admin, { taskId: "T-KRN-1", now: REPLAY.crewsDispatched })).route).not.toBeNull();
+    expect((await s.plan.execute(admin, { taskId: "T-KRN-1", now: REPLAY.waterDue })).route).not.toBeNull();
   });
 
   it("rejects unknown and finished tasks", async () => {
-    await expect(s.plan.execute(OFFICER, { taskId: "nope", now: REPLAY.crewsDispatched })).rejects.toBeInstanceOf(TaskNotFoundError);
-    await expect(s.plan.execute(OFFICER, { taskId: "T-KRN-4", now: REPLAY.crewsDispatched })).rejects.toBeInstanceOf(TaskClosedError);
+    await expect(s.plan.execute(OFFICER, { taskId: "nope", now: REPLAY.waterDue })).rejects.toBeInstanceOf(TaskNotFoundError);
+    await expect(s.plan.execute(OFFICER, { taskId: "T-KRN-4", now: REPLAY.waterDue })).rejects.toBeInstanceOf(TaskClosedError);
   });
 });
 
@@ -124,7 +131,7 @@ describe("PlanTaskRouteUseCase: cut-off people go to water rescue", () => {
     directory.teams.set("crew-krnov-1", { id: "crew-krnov-1", organisationId: "hzs", name: "Krnov crew", baseFacilityId: null, capabilities });
     const response = new ResponseTasks();
     const t = krnovTasks(KRNOV)[0]!;
-    response.items.set(t.id, { ...openOrUpdateTask(null, { reason: "needs_help", bring: ["generator"] }, { id: t.id, alertId: t.alertId, municipalityId: KRNOV, personId: t.personId, now: REPLAY.crewsDispatched }), teamId: "crew-krnov-1", state: "assigned" });
+    response.items.set(t.id, { ...openOrUpdateTask(null, { reason: "needs_help", bring: ["generator"] }, { id: t.id, alertId: t.alertId, municipalityId: KRNOV, personId: t.personId, now: REPLAY.waterDue }), teamId: "crew-krnov-1", state: "assigned" });
     const repo = new InMemorySignalRepository();
     await repo.upsert(signals);
     const plan = new PlanTaskRouteUseCase(new InMemoryTaskRepository(krnovTasks(KRNOV)), new InMemoryPersonLocationRepository(krnovPersonLocations()), repo,

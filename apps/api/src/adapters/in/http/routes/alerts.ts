@@ -1,5 +1,6 @@
 import { RunSignalsRequest, SetContactStatusRequest } from "@firstreach/contracts";
-import { IncidentList } from "@firstreach/contracts";
+import { IncidentList, NotificationList } from "@firstreach/contracts";
+import type { ListNotifications } from "../../../../application/ports/in/notifications.js";
 import type { ListIncidents } from "../../../../application/ports/in/list-incidents.js";
 import type { Replay } from "../../../../application/ports/in/replay.js";
 import { BadRequestError } from "../errors.js";
@@ -13,6 +14,7 @@ import { toAlertDetail, toAlertPersonDetail, toAlertSummaryList, toContactUpdate
 import { Id, parseWith } from "../validate.js";
 
 export type AlertRouteDeps = {
+  listNotifications?: ListNotifications;
   getIncidentWorkspace?: GetIncidentWorkspace;
   updateIncidentCoordination?: UpdateIncidentCoordination;
   runSignals: RunSignals;
@@ -30,6 +32,11 @@ export const alertRoutes = (deps: AlertRouteDeps) =>
     .get("/incidents", async (c) => {
       const items = await deps.listIncidents.execute(c.get("actor"));
       return c.json(IncidentList.parse({ items: items.map((i) => ({ ...i, openedAt: i.openedAt.toISOString(), updatedAt: i.updatedAt.toISOString() })) }));
+    })
+    .get("/notifications", async (c) => {
+      if (!deps.listNotifications) return c.notFound();
+      const items = await deps.listNotifications.execute(c.get("actor"));
+      return c.json(NotificationList.parse({ items: items.map((n) => ({ ...n, at: n.at.toISOString() })) }));
     })
     .get("/incidents/:id", async (c) => {
       if (!deps.getIncidentWorkspace) return c.notFound();
